@@ -40,6 +40,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       (answer) =>
         !answer ||
         typeof answer.questionId !== "string" ||
+        (answer.response !== undefined &&
+          (typeof answer.response !== "string" || answer.response.length > 5000)) ||
         (answer.selectedIndex !== null &&
           (!Number.isInteger(answer.selectedIndex) || answer.selectedIndex < 0 || answer.selectedIndex > 3)) ||
         typeof answer.flagged !== "boolean",

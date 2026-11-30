@@ -35,8 +35,12 @@ export async function initializeDatabase(db: Db): Promise<void> {
   const questions = db.collection("questions");
   await questions.createIndex({ id: 1 }, { unique: true });
   await Promise.all(
-    seedQuestions.map((question) =>
-      questions.updateOne({ id: question.id }, { $setOnInsert: question }, { upsert: true }),
+    seedQuestions.map(({ active, ...question }) =>
+      questions.updateOne(
+        { id: question.id },
+        { $set: question, $setOnInsert: { active } },
+        { upsert: true },
+      ),
     ),
   );
   await db.collection("settings").updateOne(

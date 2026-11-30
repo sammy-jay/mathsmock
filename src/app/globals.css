@@ -126,6 +126,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .topic-pill { display: inline-flex; min-height: 30px; align-items: center; gap: 5px; padding: 0 10px; border: 1px solid #e4e6df; border-radius: 18px; color: #697269; background: #fff; cursor: pointer; font-size: 10px; transition: .14s ease; }
 .topic-pill:hover { border-color: #aec2ae; color: var(--green); }
 .topic-pill.topic-selected { border-color: #cbdcc7; color: #355b3e; background: #eef4e9; }
+.theory-note { display: block; margin-top: 8px; color: #7e887b; font-size: 9px; line-height: 1.5; }
+.question-filters { display: flex; flex-wrap: wrap; gap: 7px; }
 .range-input { width: 100%; height: 5px; appearance: none; border-radius: 10px; background: #e4e9df; accent-color: var(--green); }
 .range-input::-webkit-slider-thumb { width: 15px; height: 15px; appearance: none; border: 3px solid #fff; border-radius: 50%; background: var(--green); box-shadow: 0 1px 5px #62786655; cursor: pointer; }
 .range-input::-moz-range-thumb { width: 10px; height: 10px; border: 3px solid #fff; border-radius: 50%; background: var(--green); box-shadow: 0 1px 5px #62786655; cursor: pointer; }
@@ -257,6 +259,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .question-card { padding: 24px; border: 1px solid #e3e8de; border-radius: 12px; background: #fffefa; box-shadow: 0 12px 28px rgb(39 56 41 / 5%); }
 .question-text { max-width: 660px; margin: 0 0 22px; color: #26372c; font-family: Georgia, serif; font-size: 20px; line-height: 1.55; user-select: text; }
 .answer-list { display: grid; gap: 9px; }
+.theory-answer { display: grid; gap: 8px; }
+.theory-answer label { color: #586458; font-size: 11px; font-weight: 700; }
+.theory-answer textarea, .mark-feedback { width: 100%; padding: 12px; border: 1px solid #e1e6dd; border-radius: 8px; color: #39453a; background: #fff; font-size: 12px; line-height: 1.6; resize: vertical; }
+.theory-answer small { color: #899286; font-size: 9px; }
 .answer-option { display: flex; min-height: 53px; align-items: center; gap: 12px; padding: 9px 13px; border: 1px solid #e5e8e1; border-radius: 8px; color: #495449; background: #fff; cursor: pointer; text-align: left; font-size: 12px; transition: .15s ease; user-select: text; }
 .answer-option:hover { border-color: #a8c0a5; background: #fbfdf8; }
 .answer-option.answer-selected { border-color: #72957a; color: #31563c; background: #eff6ed; box-shadow: 0 0 0 1px #72957a inset; }
@@ -302,6 +308,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .review-copy > small { color: #8d978b; font-size: 8px; font-weight: 800; letter-spacing: .09em; }
 .review-copy > strong { color: #3a473b; font-size: 10px; font-weight: 600; }
 .review-copy > p { margin: 2px 0 0; color: #788176; font-size: 9px; line-height: 1.6; }
+.review-copy > p.student-response { padding: 8px 10px; border-radius: 6px; background: #f5f7f1; white-space: pre-wrap; }
 .review-mark { margin-left: 5px; font-size: 9px; font-weight: 700; }
 .correct-mark { color: #4d8156; }
 .wrong-mark { color: #ad6d54; }
@@ -480,10 +487,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .modal-answer small { color: #899487; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
 .modal-answer strong { color: #3d493e; font-size: 10px; font-weight: 600; }
 .modal-answer p, .modal-answer em { margin: 0; color: #818a7f; font-size: 9px; font-style: normal; }
+.modal-answer .admin-student-answer { padding: 8px; border-radius: 6px; color: #556253; background: #f4f6f0; line-height: 1.5; white-space: pre-wrap; }
+.modal-answer .mark-input-label { margin-top: 5px; color: #566153; font-size: 9px; font-weight: 700; }
+.modal-answer .mark-input { width: 100px; height: 32px; padding: 5px 8px; border: 1px solid #dfe5dc; border-radius: 5px; color: #39453a; background: white; }
+.modal-answer .mark-feedback { min-height: 48px; font-size: 10px; }
+.question-mark-scheme { margin: 5px 0; color: #687365; font-size: 9px; line-height: 1.5; }
 .modal-answer p span { color: #a55f4d; }
 .question-create-form { display: grid; gap: 7px; overflow: auto; padding: 17px 21px 20px; }
 .question-create-form > label { margin-top: 4px; }
 .question-create-form input, .question-create-form select { height: 36px; }
+.question-create-form > input { padding: 8px; border: 1px solid #e2e6de; border-radius: 6px; color: #39453a; background: #fff; }
 .option-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; }
 .option-form-grid > div { display: grid; gap: 5px; }
 .option-form-grid label { margin-top: 4px; color: #637063; font-size: 9px; }

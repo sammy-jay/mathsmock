@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { databaseErrorResponse, getDatabase, initializeDatabase } from "@/lib/mongodb";
-import { SUBJECT } from "@/lib/questions";
+import { SUBJECTS } from "@/lib/questions";
 import { getStudentIdentity } from "@/lib/student-auth";
 import type { Attempt, AttemptAnswer, Question } from "@/lib/types";
 
@@ -48,6 +48,8 @@ export async function POST(request: Request) {
       (answer) =>
         !answer ||
         typeof answer.questionId !== "string" ||
+        (answer.response !== undefined &&
+          (typeof answer.response !== "string" || answer.response.length > 5000)) ||
         (answer.selectedIndex !== null &&
           (!Number.isInteger(answer.selectedIndex) || answer.selectedIndex < 0 || answer.selectedIndex > 3)) ||
         typeof answer.flagged !== "boolean",
@@ -71,9 +73,31 @@ export async function POST(request: Request) {
       return Response.json({ error: "The test includes a question that is no longer available." }, { status: 400 });
     }
 
+    const questionTypes = new Set(questions.map((question) => question.type ?? "mcq"));
+    const subjects = new Set(questions.map((question) => question.subject ?? SUBJECTS.mathematics));
+    if (questionTypes.size !== 1 || subjects.size !== 1) {
+      return Response.json({ error: "An attempt must contain questions from one subject and section." }, { status: 400 });
+    }
+    if (
+      submittedAnswers.some((answer) => {
+        const question = questionById.get(answer.questionId)!;
+        return (question.type ?? "mcq") === "theory"
+          ? answer.response === undefined
+          : answer.response !== undefined;
+      })
+    ) {
+      return Response.json({ error: "One or more answers do not match their question type." }, { status: 400 });
+    }
+
     const score = submittedAnswers.reduce((total, answer) => {
-      return total + (questionById.get(answer.questionId)?.correctIndex === answer.selectedIndex ? 1 : 0);
+      const question = questionById.get(answer.questionId)!;
+      return total + ((question.type ?? "mcq") === "mcq" && question.correctIndex === answer.selectedIndex ? 1 : 0);
     }, 0);
+    const total = submittedAnswers.reduce((sum, answer) => {
+      const question = questionById.get(answer.questionId)!;
+      return sum + ((question.type ?? "mcq") === "theory" ? question.marks ?? 1 : 1);
+    }, 0);
+    const hasTheory = questionTypes.has("theory");
     const activeAttempt =
       typeof body.attemptId === "string"
         ? await db.collection<Attempt>("attempts").findOne({
@@ -90,14 +114,16 @@ export async function POST(request: Request) {
       id: activeAttempt?.id ?? randomUUID(),
       studentId: student.id,
       studentName: student.name,
-      subject: SUBJECT,
+      subject: [...subjects][0],
       answers: submittedAnswers,
+      questionSnapshots: activeAttempt?.questionSnapshots ?? questions,
       score,
-      total: submittedAnswers.length,
+      total,
       warnings: body.warnings,
       durationSeconds: Math.floor(body.durationSeconds),
       createdAt: activeAttempt?.createdAt ?? new Date().toISOString(),
       status: "completed",
+      markingStatus: hasTheory ? "pending" : "marked",
     };
     if (activeAttempt) {
       await db.collection<Attempt>("attempts").updateOne(

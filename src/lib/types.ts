@@ -1,16 +1,31 @@
+export type QuestionType = "mcq" | "theory";
+export type Difficulty = "simple" | "average" | "challenging";
+
 export type Question = {
   id: string;
+  subject?: string;
+  type?: QuestionType;
   topic: string;
+  difficulty?: Difficulty;
   prompt: string;
-  options: string[];
-  correctIndex: number;
+  options?: string[];
+  correctIndex?: number;
   working: string;
+  marks?: number;
   active: boolean;
 };
+
+export type QuestionSnapshot = Pick<
+  Question,
+  "id" | "subject" | "type" | "topic" | "difficulty" | "prompt" | "options" | "correctIndex" | "working" | "marks"
+>;
 
 export type AttemptAnswer = {
   questionId: string;
   selectedIndex: number | null;
+  response?: string;
+  awardedMarks?: number;
+  feedback?: string;
   flagged: boolean;
 };
 
@@ -20,12 +35,14 @@ export type Attempt = {
   studentName: string;
   subject: string;
   answers: AttemptAnswer[];
+  questionSnapshots?: QuestionSnapshot[];
   score: number;
   total: number;
   warnings: number;
   durationSeconds: number;
   createdAt: string;
   status: "active" | "completed";
+  markingStatus?: "pending" | "marked";
   startedAt?: string;
   lastActivityAt?: string;
   currentQuestion?: number;

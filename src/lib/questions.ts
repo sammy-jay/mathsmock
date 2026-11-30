@@ -1,4 +1,11 @@
-import type { Question } from "@/lib/types";
+import type { Difficulty, Question, QuestionType } from "@/lib/types";
+
+export const SUBJECTS = {
+  mathematics: "Mathematics — Paper 1",
+  physics: "Physics",
+} as const;
+
+export const SUBJECT = SUBJECTS.mathematics;
 
 export const TOPICS = [
   "Indices",
@@ -14,205 +21,187 @@ export const TOPICS = [
   "Types of Numbers",
 ];
 
-export const SUBJECT = "Mathematics — Paper 1";
+export const PHYSICS_TOPICS = [
+  "Introduction to Physical Quantities",
+  "Scalars and Vectors",
+  "Measurement of Physical Quantities",
+  "Dimensional Analysis",
+  "Motion and Types of Motion",
+  "Uniformly Accelerated Motion and Equations of Motion",
+  "Motion Graphs",
+  "Friction and Viscosity",
+  "Density and Relative Density",
+  "Revision",
+];
+
+type QuestionInput = {
+  id: string;
+  subject: string;
+  type: QuestionType;
+  topic: string;
+  difficulty: Difficulty;
+  prompt: string;
+  options?: string[];
+  correctIndex?: number;
+  working: string;
+  marks?: number;
+};
+
+function makeQuestion(input: QuestionInput): Question {
+  return { ...input, active: true };
+}
+
+function mcq(
+  id: string,
+  topic: string,
+  difficulty: Difficulty,
+  prompt: string,
+  options: string[],
+  correctIndex: number,
+  working: string,
+): Question {
+  return makeQuestion({
+    id,
+    subject: SUBJECT,
+    type: "mcq",
+    topic,
+    difficulty,
+    prompt,
+    options,
+    correctIndex,
+    working,
+  });
+}
+
+function physicsMcq(
+  id: string,
+  topic: string,
+  difficulty: Difficulty,
+  prompt: string,
+  options: string[],
+  correctIndex: number,
+  working: string,
+): Question {
+  return makeQuestion({
+    id,
+    subject: SUBJECTS.physics,
+    type: "mcq",
+    topic,
+    difficulty,
+    prompt,
+    options,
+    correctIndex,
+    working,
+  });
+}
+
+function theory(
+  id: string,
+  topic: string,
+  difficulty: Difficulty,
+  prompt: string,
+  marks: number,
+  working: string,
+): Question {
+  return makeQuestion({
+    id,
+    subject: SUBJECTS.physics,
+    type: "theory",
+    topic,
+    difficulty,
+    prompt,
+    marks,
+    working,
+  });
+}
+
+const mathematicsQuestions = [
+  mcq("MTH001", "Indices", "challenging", "Simplify ((x⁻²y³)⁻²) ÷ (x³y⁻¹), giving your answer with positive indices.", ["x/y⁵", "x/y⁷", "x⁷/y⁵", "1/(x⁷y⁵)"], 0, "(x⁻²y³)⁻² = x⁴y⁻⁶. Dividing by x³y⁻¹ gives x⁴⁻³y⁻⁶⁻⁽⁻¹⁾ = xy⁻⁵ = x/y⁵."),
+  mcq("MTH002", "Indices", "simple", "If 3²ˣ⁻¹ = 81, what is the value of x?", ["2", "5/2", "3", "4"], 1, "81 = 3⁴, so 2x − 1 = 4 and x = 5/2."),
+  mcq("MTH003", "Indices", "challenging", "Evaluate (16³⁄⁴ × 8²⁄³) ÷ 4¹⁄².", ["8", "16", "24", "32"], 1, "16³⁄⁴ = 8, 8²⁄³ = 4, and 4¹⁄² = 2. Thus (8 × 4) ÷ 2 = 16."),
+  mcq("MTH004", "Indices", "challenging", "Solve 2ˣ⁺¹ × 4ˣ⁻¹ = 32.", ["x = 1", "x = 2", "x = 3", "x = 5/3"], 1, "Write 4 as 2²: 2ˣ⁺¹ × 2²ˣ⁻² = 2³ˣ⁻¹ = 2⁵. Hence 3x − 1 = 5 and x = 2."),
+  mcq("MTH005", "Logarithms", "challenging", "Given log₂(x − 1) + log₂(x − 3) = 3, find x.", ["−1", "3", "5", "7"], 2, "The domain requires x > 3. Combine logs: (x − 1)(x − 3) = 8, giving x² − 4x − 5 = 0. The valid root is x = 5."),
+  mcq("MTH006", "Logarithms", "average", "Evaluate log₃ 54 − log₃ 2 + log₃ 3.", ["2", "3", "4", "log₃ 55"], 2, "Combine: log₃(54 × 3 ÷ 2) = log₃81 = 4."),
+  mcq("MTH007", "Fractions & Decimals", "challenging", "Evaluate (0.0048 × 3.5 × 10⁶) ÷ (0.0007 × 10⁴).", ["2.4", "24", "240", "2,400"], 3, "Numerator = 16,800 and denominator = 7, so the value is 2,400."),
+  mcq("MTH008", "Fractions & Decimals", "simple", "A tank is ⅗ full. After 18 litres are added it is ⁹⁄₁₀ full. Find the tank's capacity.", ["45 L", "54 L", "60 L", "90 L"], 2, "The added 18 L is ⁹⁄₁₀ − ⅗ = ³⁄₁₀ of the tank. Capacity = 18 × 10/3 = 60 L."),
+  mcq("MTH009", "Number Bases", "challenging", "Find the value of 231₄ + 132₄, giving your answer in base four.", ["1013₄", "1023₄", "1003₄", "1033₄"], 1, "Convert to base ten: 231₄ = 45 and 132₄ = 30. Their sum is 75 = 1×64 + 0×16 + 2×4 + 3, or 1023₄."),
+  mcq("MTH010", "Number Bases", "challenging", "Evaluate 324₅ − 43₅, giving your answer in base five.", ["211₅", "221₅", "231₅", "241₅"], 2, "324₅ = 89 and 43₅ = 23 in base ten. Their difference is 66 = 2×25 + 3×5 + 1, or 231₅."),
+  mcq("MTH011", "Percentages", "challenging", "An item is discounted by 20%, then the reduced price is increased by 15%. What is the overall percentage change from the original price?", ["8% decrease", "5% decrease", "5% increase", "8% increase"], 0, "The final multiplier is 0.80 × 1.15 = 0.92, so the final price is 8% below the original."),
+  mcq("MTH012", "Percentages", "average", "A population falls by 12% in one year and then rises by 12% the next year. Compared with the original population, the final population is:", ["unchanged", "1.44% lower", "1.44% higher", "0.12% lower"], 1, "The multiplier is 0.88 × 1.12 = 0.9856, which is 1.44% below the original."),
+  mcq("MTH013", "Ratio & Proportion", "challenging", "A recipe uses flour and sugar in the ratio 7:3. After adding 400 g of sugar, the ratio becomes 7:5. How much flour was there originally?", ["1,200 g", "1,400 g", "1,600 g", "2,000 g"], 1, "Let the original amounts be 7k and 3k. Then 7k/(3k + 400) = 7/5, so 35k = 21k + 2,800 and k = 200. Flour = 1,400 g."),
+  mcq("MTH014", "Ratio & Proportion", "challenging", "A map uses scale 1:50,000. A route is 7.6 cm on the map. A cyclist covers the real distance in 24 minutes. Find the cyclist's speed in km/h.", ["8.5 km/h", "9.5 km/h", "10.5 km/h", "12.5 km/h"], 1, "Real distance = 7.6 × 50,000 cm = 3.8 km. Time = 0.4 h, so speed = 3.8/0.4 = 9.5 km/h."),
+  mcq("MTH015", "Modular Arithmetic", "challenging", "Find the least positive remainder when 7⁴⁵ is divided by 10.", ["1", "3", "7", "9"], 2, "The units digits of powers of 7 repeat 7, 9, 3, 1 every four powers. Since 45 ≡ 1 (mod 4), the units digit is 7."),
+  mcq("MTH016", "Modular Arithmetic", "simple", "A number leaves remainder 4 when divided by 7. What remainder does three times the number leave when divided by 7?", ["3", "4", "5", "6"], 2, "If n ≡ 4 (mod 7), then 3n ≡ 12 ≡ 5 (mod 7)."),
+  mcq("MTH017", "Compound Interest", "challenging", "An investment of ₦80,000 earns 10% compound interest for 2 years. A 5% tax is charged on the interest earned. What is the final amount after tax?", ["₦94,400", "₦95,240", "₦95,960", "₦97,520"], 2, "Gross amount = ₦80,000 × 1.1² = ₦96,800; interest = ₦16,800. Tax = ₦840. Final amount = ₦95,960."),
+  mcq("MTH018", "Compound Interest", "average", "A sum doubles in 6 years at compound interest. What is the annual rate, to the nearest whole percent?", ["10%", "12%", "13%", "16%"], 1, "2 = (1 + r)⁶, so r = 2^(1/6) − 1 ≈ 0.1225, or about 12%."),
+  mcq("MTH019", "Investment", "challenging", "A trader marks goods 40% above cost, then gives a 15% discount on the marked price. What is the profit percentage?", ["15%", "19%", "21%", "25%"], 1, "If cost is 100, marked price is 140. After 15% discount, sale price is 119. Profit = 19%."),
+  mcq("MTH020", "Investment", "simple", "A merchant sells an item for ₦18,000 at a 10% loss. At what price must it be sold to make a 20% profit?", ["₦21,600", "₦22,000", "₦24,000", "₦25,200"], 2, "Cost price = 18,000/0.9 = ₦20,000. A 20% profit requires ₦20,000 × 1.2 = ₦24,000."),
+  mcq("MTH021", "Sets", "challenging", "In a group of 80, 46 study Physics, 38 study Chemistry and 12 study neither. How many study both subjects?", ["12", "16", "18", "22"], 1, "The union is 80 − 12 = 68. By inclusion-exclusion, intersection = 46 + 38 − 68 = 16."),
+  mcq("MTH022", "Types of Numbers", "average", "Which is the smallest positive integer n for which √(180n) is an integer?", ["5", "10", "15", "20"], 0, "180 = 2² × 3² × 5. Multiplying by 5 makes every prime exponent even: 180×5 = 900, whose square root is 30."),
+  mcq("MTH101", "Indices", "challenging", "If 5ˣ = 8 and 2ʸ = 25, find 5²ˣ ÷ 2²ʸ.", ["8/25", "64/625", "25/64", "625/64"], 1, "5²ˣ = (5ˣ)² = 64 and 2²ʸ = (2ʸ)² = 625, so the quotient is 64/625."),
+  mcq("MTH102", "Indices", "challenging", "Solve 9ˣ⁻¹ = 27²ˣ⁻³.", ["x = 7/4", "x = 5/2", "x = 3", "x = 4"], 0, "Write both sides in base 3: 3²ˣ⁻² = 3⁶ˣ⁻⁹. Thus 2x − 2 = 6x − 9, giving x = 7/4."),
+  mcq("MTH103", "Logarithms", "challenging", "If log₁₀2 = 0.3010, evaluate log₁₀(0.008).", ["−2.0970", "−2.9030", "−1.6990", "2.9030"], 0, "0.008 = 8×10⁻³, so log(0.008) = 3log2 − 3 = 0.9030 − 3 = −2.0970."),
+  mcq("MTH104", "Logarithms", "challenging", "Solve log₂x + log₂(x − 2) = 3.", ["2", "4", "−2", "6"], 1, "Domain x > 2. Combine to x(x−2)=8, so x²−2x−8=0, giving x=4 as the valid root."),
+  mcq("MTH105", "Fractions & Decimals", "challenging", "A number is increased by ⅓ of itself and then decreased by ¼ of the new value. The final result is 40. Find the original number.", ["36", "40", "45", "48"], 1, "The net multiplier is 4/3 × 3/4 = 1, so the original number is 40."),
+  mcq("MTH106", "Fractions & Decimals", "challenging", "Evaluate (1.2̅ + 0.16̅) ÷ 0.5.", ["25/18", "5/3", "25/9", "2"], 2, "1.2̅ = 11/9 and 0.16̅ = 1/6. Their sum is 25/18; dividing by 1/2 gives 25/9."),
+  mcq("MTH107", "Number Bases", "challenging", "The base-ten number 68 is written as 2a3₅. Find digit a.", ["1", "2", "3", "4"], 2, "2a3₅ = 2×25 + 5a + 3 = 53 + 5a. Set this equal to 68: a = 3."),
+  mcq("MTH108", "Number Bases", "challenging", "Convert 110101₂ to base eight.", ["55₈", "65₈", "53₈", "75₈"], 1, "Group binary digits in threes from the right: 110 101, which gives 6 and 5, so 65₈."),
+  mcq("MTH109", "Percentages", "challenging", "After a 20% discount and a further 10% discount, an item sells for ₦14,400. Find its original marked price.", ["₦18,000", "₦20,000", "₦21,600", "₦24,000"], 1, "The final price is 0.8×0.9 = 0.72 of the original. Original = 14,400/0.72 = ₦20,000."),
+  mcq("MTH110", "Percentages", "challenging", "A salary rises by 8%, then by 5%. What single percentage increase is equivalent?", ["13%", "13.4%", "13.5%", "14%"], 1, "Equivalent multiplier = 1.08 × 1.05 = 1.134, an increase of 13.4%."),
+  mcq("MTH111", "Ratio & Proportion", "challenging", "The ratio of boys to girls is 5:7. After 8 boys leave and 4 girls join, the ratio becomes 3:5. How many students were there originally?", ["120", "156", "168", "192"], 1, "Let numbers be 5k and 7k. (5k−8)/(7k+4)=3/5 gives 25k−40=21k+12, so k=13; total=156."),
+  mcq("MTH112", "Ratio & Proportion", "challenging", "A car uses 8 litres of fuel for every 100 km. Fuel consumption rises by 12.5%. How many litres are needed for a 350 km journey at the new rate?", ["28 L", "30 L", "31.5 L", "35 L"], 2, "New rate = 8×1.125 = 9 L per 100 km. For 350 km: 9×3.5 = 31.5 L."),
+  mcq("MTH113", "Modular Arithmetic", "challenging", "Find the remainder when 3²⁰ + 4²⁰ is divided by 5.", ["0", "1", "2", "4"], 2, "Modulo 5, 3⁴ ≡ 1 and 4⁴ ≡ 1. Thus each twentieth power is 1 and the sum leaves remainder 2."),
+  mcq("MTH114", "Modular Arithmetic", "challenging", "A positive integer leaves remainder 2 when divided by 5 and remainder 3 when divided by 7. What is the least such integer?", ["17", "22", "27", "32"], 0, "Numbers congruent to 2 mod 5 include 2, 7, 12, 17, 22, 27...; 17 leaves remainder 3 when divided by 7."),
+  mcq("MTH115", "Compound Interest", "challenging", "An amount grows to ₦72,600 after 2 years at 10% compound interest per annum. What was the principal?", ["₦55,000", "₦60,000", "₦65,000", "₦66,000"], 1, "Principal = 72,600 ÷ 1.21 = ₦60,000."),
+  mcq("MTH116", "Compound Interest", "challenging", "₦50,000 is invested at 8% compound interest for 3 years. Find the interest earned, to the nearest naira.", ["₦12,000", "₦12,487", "₦62,487", "₦64,000"], 1, "Interest = 50,000[(1.08)³−1] = ₦12,487.04, or ₦12,487."),
+  mcq("MTH117", "Investment", "challenging", "A shop gives a 12% discount and still makes a 10% profit. If the cost price is ₦22,000, what was the marked price?", ["₦25,000", "₦27,500", "₦28,000", "₦30,000"], 1, "Selling price = 1.1×22,000 = ₦24,200. This is 88% of the marked price, so marked price = ₦27,500."),
+  mcq("MTH118", "Investment", "challenging", "A trader mixes 20 kg of rice costing ₦900/kg with 30 kg costing ₦1,200/kg. At what price per kg must the mixture be sold for a 15% profit?", ["₦1,173", "₦1,230", "₦1,242", "₦1,320"], 2, "Total cost = ₦54,000; average cost = ₦1,080/kg. Add 15%: 1,080×1.15 = ₦1,242."),
+  mcq("MTH119", "Sets", "challenging", "In a survey of 120 students, 68 like football, 57 like athletics and 20 like neither. How many like both?", ["15", "20", "25", "30"], 2, "The union is 120−20=100. Intersection = 68+57−100=25."),
+  mcq("MTH120", "Sets", "challenging", "If n(A)=24, n(B)=19 and n(A∪B)=35, find n(A′∩B′) in a universal set of 50 elements.", ["10", "15", "20", "25"], 1, "n(A′∩B′) is outside the union: 50−35=15."),
+  mcq("MTH121", "Types of Numbers", "challenging", "The HCF of two integers is 12 and their LCM is 420. One integer is 60. Find the other.", ["72", "84", "96", "120"], 1, "For positive integers, product = HCF×LCM. Other integer = (12×420)/60 = 84."),
+  mcq("MTH122", "Types of Numbers", "challenging", "Find the smallest positive integer by which 756 must be divided to leave a perfect square.", ["3", "7", "21", "42"], 2, "756 = 2²×3³×7. Divide by 3×7=21, leaving 36, a perfect square."),
+];
+
+const physicsMcqQuestions = [
+  physicsMcq("PHY-M001", PHYSICS_TOPICS[0], "simple", "Which is an SI base quantity?", ["Force", "Energy", "Electric current", "Pressure"], 2, "Electric current is an SI base quantity. Force, energy, and pressure are derived quantities."),
+  physicsMcq("PHY-M002", PHYSICS_TOPICS[0], "average", "A force of 12 N acts on a body for 0.5 s. What is the impulse delivered?", ["6 N s", "12 N s", "24 N s", "0.24 N s"], 0, "Impulse = force × time = 12 × 0.5 = 6 N s."),
+  physicsMcq("PHY-M003", PHYSICS_TOPICS[1], "challenging", "A student walks 6 m east, then 8 m north. What are the magnitude and direction of the displacement from the start?", ["14 m, 53° north of east", "10 m, 53° north of east", "10 m, 37° north of east", "2 m, 37° north of east"], 1, "The perpendicular sides give displacement √(6²+8²)=10 m; tan θ = 8/6, so θ ≈ 53° north of east."),
+  physicsMcq("PHY-M004", PHYSICS_TOPICS[1], "average", "Which pair contains one scalar and one vector, in that order?", ["Velocity and speed", "Distance and displacement", "Force and mass", "Acceleration and time"], 1, "Distance is scalar; displacement has magnitude and direction, so it is a vector."),
+  physicsMcq("PHY-M005", PHYSICS_TOPICS[2], "challenging", "A length is recorded as (12.4 ± 0.1) cm. What is the percentage uncertainty?", ["0.08%", "0.81%", "1.24%", "8.1%"], 1, "Percentage uncertainty = (0.1/12.4)×100% ≈ 0.81%."),
+  physicsMcq("PHY-M006", PHYSICS_TOPICS[2], "average", "A vernier caliper has a least count of 0.01 cm. Its main-scale reading is 2.30 cm and its 6th vernier division coincides. What is the measured length?", ["2.06 cm", "2.30 cm", "2.36 cm", "2.90 cm"], 2, "Reading = main scale + (vernier division × least count) = 2.30 + 6×0.01 = 2.36 cm."),
+  physicsMcq("PHY-M007", PHYSICS_TOPICS[3], "challenging", "If period T is proportional to length Lᵃ and acceleration due to gravity gᵇ, which values of a and b make the relation dimensionally consistent?", ["a=1, b=−1", "a=1/2, b=−1/2", "a=−1/2, b=1/2", "a=1, b=1"], 1, "The dimensions are [T]=[L]ᵃ[LT⁻²]ᵇ. Equating powers gives a+b=0 and −2b=1, hence b=−1/2 and a=1/2."),
+  physicsMcq("PHY-M008", PHYSICS_TOPICS[3], "average", "Which expression has the dimensions of pressure?", ["MLT⁻²", "ML⁻¹T⁻²", "ML²T⁻²", "M⁻¹LT⁻²"], 1, "Pressure = force/area = (MLT⁻²)/L² = ML⁻¹T⁻²."),
+  physicsMcq("PHY-M009", PHYSICS_TOPICS[4], "challenging", "A car travels 90 km at 60 km/h and returns over the same route at 45 km/h. What is its average speed for the whole journey?", ["50 km/h", "51.4 km/h", "52.5 km/h", "55 km/h"], 1, "Total distance = 180 km. Total time = 90/60 + 90/45 = 3.5 h. Average speed = 180/3.5 ≈ 51.4 km/h."),
+  physicsMcq("PHY-M010", PHYSICS_TOPICS[4], "average", "A runner completes one lap of a 400 m track in 80 s. What are the average speed and magnitude of average velocity for the lap?", ["5 m/s and 5 m/s", "5 m/s and 0 m/s", "0 m/s and 5 m/s", "0 m/s and 0 m/s"], 1, "Average speed = 400/80 = 5 m/s. The runner ends where they started, so displacement and average velocity are zero."),
+  physicsMcq("PHY-M011", PHYSICS_TOPICS[5], "challenging", "A body moving at 4 m/s accelerates uniformly at 3 m/s² for 6 s. How far does it travel?", ["42 m", "66 m", "78 m", "90 m"], 2, "s = ut + ½at² = 4×6 + ½×3×36 = 24 + 54 = 78 m."),
+  physicsMcq("PHY-M012", PHYSICS_TOPICS[5], "simple", "A cyclist increases speed from 5 m/s to 17 m/s in 4 s. What is the acceleration?", ["2 m/s²", "3 m/s²", "4 m/s²", "5.5 m/s²"], 1, "a=(v−u)/t=(17−5)/4=3 m/s²."),
+  physicsMcq("PHY-M013", PHYSICS_TOPICS[6], "challenging", "A velocity–time graph is a straight line from 2 m/s at t=0 to 14 m/s at t=6 s. Find the displacement in those 6 seconds.", ["36 m", "42 m", "48 m", "84 m"], 2, "Displacement is the area under the graph: average velocity × time = ((2+14)/2)×6 = 48 m."),
+  physicsMcq("PHY-M014", PHYSICS_TOPICS[6], "average", "On a displacement–time graph, what does the gradient represent?", ["Acceleration", "Distance", "Velocity", "Force"], 2, "Gradient is change in displacement divided by time, which is velocity."),
+  physicsMcq("PHY-M015", PHYSICS_TOPICS[7], "challenging", "A 6 kg block is pulled horizontally by 28 N. If the frictional force is 10 N, what is its acceleration?", ["2 m/s²", "3 m/s²", "4.7 m/s²", "6.3 m/s²"], 1, "Resultant force = 28−10 = 18 N. Acceleration = F/m = 18/6 = 3 m/s²."),
+  physicsMcq("PHY-M016", PHYSICS_TOPICS[7], "average", "For a small sphere falling steadily through a viscous liquid, which statement is correct?", ["Its weight is zero", "Resultant force is zero", "Viscous drag is zero", "It has zero speed"], 1, "At terminal speed, drag plus upthrust balance weight, so resultant force and acceleration are zero."),
+  physicsMcq("PHY-M017", PHYSICS_TOPICS[8], "challenging", "A metal block of mass 540 g has dimensions 5 cm × 3 cm × 4 cm. What is its density in kg/m³?", ["900", "2,700", "9,000", "27,000"], 2, "Volume = 60 cm³. Density = 540/60 = 9 g/cm³ = 9,000 kg/m³."),
+  physicsMcq("PHY-M018", PHYSICS_TOPICS[8], "average", "An object has density 0.75 g/cm³. What fraction of its volume is submerged when it floats in water?", ["1/4", "1/2", "3/4", "4/3"], 2, "For a floating object, submerged fraction = object density/fluid density = 0.75/1 = 3/4."),
+  physicsMcq("PHY-M019", PHYSICS_TOPICS[9], "challenging", "A 2 kg object accelerates from rest at 3 m/s² for 4 s. Find its final momentum and the impulse that caused the change.", ["12 kg m/s and 12 N s", "24 kg m/s and 24 N s", "24 kg m/s and 12 N s", "48 kg m/s and 24 N s"], 1, "Final speed = at = 12 m/s. Momentum = mv = 24 kg m/s; impulse equals change in momentum, also 24 N s."),
+  physicsMcq("PHY-M020", PHYSICS_TOPICS[9], "challenging", "A 400 g object has volume 500 cm³. It is placed in a liquid of density 0.9 g/cm³. What happens when released?", ["It sinks because its density is 1.25 g/cm³", "It floats with 8/9 of its volume submerged", "It floats with 4/9 of its volume submerged", "It remains suspended because the densities are equal"], 1, "Object density = 400/500 = 0.8 g/cm³, less than the liquid density, so it floats. Submerged fraction = 0.8/0.9 = 8/9."),
+];
+
+const physicsTheoryQuestions = [
+  theory("PHY-T001", PHYSICS_TOPICS[0], "simple", "Define a physical quantity and distinguish between a base quantity and a derived quantity. Give two examples of each.", 4, "A physical quantity is a measurable property expressed as a number and unit. Base quantities are independent (e.g. length, mass, time); derived quantities are combinations of base quantities (e.g. speed, force)."),
+  theory("PHY-T002", PHYSICS_TOPICS[1], "challenging", "A hiker walks 9 km due east, then 12 km due north in 3 hours. Calculate the total distance, displacement (magnitude and direction), average speed, and average velocity.", 6, "Distance = 21 km. Displacement = √(9²+12²)=15 km at tan⁻¹(12/9)≈53.1° north of east. Average speed = 21/3=7 km/h. Average velocity = 15/3=5 km/h in the displacement direction."),
+  theory("PHY-T003", PHYSICS_TOPICS[2], "average", "Describe how you would measure the diameter of a thin wire accurately using a micrometer screw gauge. State two precautions and how repeated readings improve reliability.", 5, "Use a zero check, place the wire gently between anvil and spindle, tighten with the ratchet, read the sleeve and thimble, and apply zero correction. Measure at several positions and orientations; average reduces random error. Avoid overtightening and parallax."),
+  theory("PHY-T004", PHYSICS_TOPICS[3], "challenging", "Using dimensional analysis, test whether v² = u² + 2as is dimensionally consistent. State one limitation of dimensional analysis.", 5, "Each velocity-squared term has dimensions L²T⁻². Acceleration×distance has LT⁻²×L = L²T⁻², so dimensions match. Dimensional analysis cannot establish numerical constants or prove an equation is physically correct."),
+  theory("PHY-T005", PHYSICS_TOPICS[4], "challenging", "Explain the difference between distance and displacement, and between speed and velocity. A student completes 3 laps of a 250 m track in 5 minutes and finishes at the starting point. Find the distance, displacement, average speed, and average velocity.", 6, "Distance and speed are scalars; displacement and velocity are vectors. Distance=750 m, displacement=0, time=300 s, average speed=2.5 m/s and average velocity=0 m/s."),
+  theory("PHY-T006", PHYSICS_TOPICS[5], "challenging", "A motorbike moving at 8 m/s accelerates uniformly at 2.5 m/s² for 10 s. Calculate its final speed and distance travelled. It then brakes uniformly to rest in 4 s; find the braking acceleration and braking distance.", 7, "First stage: v=u+at=33 m/s; s=ut+½at²=205 m. Braking acceleration=(0−33)/4=−8.25 m/s². Braking distance=average speed×time=(33/2)×4=66 m."),
+  theory("PHY-T007", PHYSICS_TOPICS[6], "average", "A velocity–time graph has velocity 0 m/s at 0 s, rises uniformly to 12 m/s at 4 s, remains constant until 9 s, then falls uniformly to 0 m/s at 12 s. Find the acceleration in each changing section and the total displacement.", 7, "First acceleration = (12−0)/4=3 m/s². Final acceleration=(0−12)/(12−9)=−4 m/s². Displacement is area: ½×4×12 + 5×12 + ½×3×12 = 24+60+18=102 m."),
+  theory("PHY-T008", PHYSICS_TOPICS[7], "challenging", "A 4 kg crate is pulled across a horizontal floor by a 25 N force. Friction is 9 N. Calculate its acceleration. Explain what happens to the motion if the pull is reduced to 9 N. Briefly explain how viscous drag changes as a sphere falls through a liquid.", 6, "Resultant force=25−9=16 N, acceleration=16/4=4 m/s². If pull equals friction, resultant force is zero, so velocity remains constant (or it stays at rest if initially at rest). Viscous drag increases with speed until terminal velocity, where forces balance."),
+  theory("PHY-T009", PHYSICS_TOPICS[8], "challenging", "A rectangular solid measures 8.0 cm × 5.0 cm × 2.5 cm and has mass 720 g. Calculate its volume and density in g/cm³ and kg/m³. A liquid has density 1.2 g/cm³; calculate the solid’s relative density with respect to the liquid.", 6, "Volume=100 cm³. Density=720/100=7.2 g/cm³=7,200 kg/m³. Relative density with respect to the liquid=7.2/1.2=6."),
+  theory("PHY-T010", PHYSICS_TOPICS[9], "average", "A 1.5 kg trolley starts at 2 m/s and accelerates uniformly at 1.6 m/s² for 5 s. Find its final speed, displacement, final momentum, and the resultant force.", 6, "Final speed v=2+1.6×5=10 m/s. Displacement s=2×5+½×1.6×25=30 m. Final momentum=1.5×10=15 kg m/s. Resultant force=ma=2.4 N."),
+];
 
 export const seedQuestions: Question[] = [
-  {
-    id: "MTH001",
-    topic: "Indices",
-    prompt: "Simplify 2³ × 2⁴.",
-    options: ["2⁷", "2¹²", "4⁷", "4¹²"],
-    correctIndex: 0,
-    working: "When multiplying powers with the same base, add the indices: 2³ × 2⁴ = 2⁷.",
-    active: true,
-  },
-  {
-    id: "MTH002",
-    topic: "Indices",
-    prompt: "Evaluate 27²⁄³.",
-    options: ["9", "18", "6", "3"],
-    correctIndex: 0,
-    working: "27²⁄³ = (∛27)² = 3² = 9.",
-    active: true,
-  },
-  {
-    id: "MTH003",
-    topic: "Logarithms",
-    prompt: "Evaluate log₂ 32.",
-    options: ["5", "16", "4", "6"],
-    correctIndex: 0,
-    working: "Since 2⁵ = 32, log₂ 32 = 5.",
-    active: true,
-  },
-  {
-    id: "MTH004",
-    topic: "Logarithms",
-    prompt: "Simplify log₃ 27 − log₃ 9.",
-    options: ["1", "2", "3", "log₃ 18"],
-    correctIndex: 0,
-    working: "log₃ 27 = 3 and log₃ 9 = 2, so the difference is 1.",
-    active: true,
-  },
-  {
-    id: "MTH005",
-    topic: "Fractions & Decimals",
-    prompt: "Write 0.375 as a fraction in its simplest form.",
-    options: ["3/8", "3/5", "5/8", "15/40"],
-    correctIndex: 0,
-    working: "0.375 = 375/1000. Dividing the numerator and denominator by 125 gives 3/8.",
-    active: true,
-  },
-  {
-    id: "MTH006",
-    topic: "Fractions & Decimals",
-    prompt: "Calculate 2¾ − 1⅖.",
-    options: ["1 ⁷⁄₂₀", "1 ³⁄₂₀", "1 ⁹⁄₂₀", "1 ¹⁄₄"],
-    correctIndex: 0,
-    working: "Convert to twentieths: 2¾ = 55/20 and 1⅖ = 28/20. The difference is 27/20 = 1 7/20.",
-    active: true,
-  },
-  {
-    id: "MTH007",
-    topic: "Number Bases",
-    prompt: "Convert 1011₂ to base ten.",
-    options: ["11", "13", "9", "10"],
-    correctIndex: 0,
-    working: "1011₂ = 1×8 + 0×4 + 1×2 + 1×1 = 11.",
-    active: true,
-  },
-  {
-    id: "MTH008",
-    topic: "Number Bases",
-    prompt: "Express 14₁₀ in base two.",
-    options: ["1110₂", "1101₂", "1011₂", "1001₂"],
-    correctIndex: 0,
-    working: "14 = 8 + 4 + 2, so the binary digits are 1110₂.",
-    active: true,
-  },
-  {
-    id: "MTH009",
-    topic: "Percentages",
-    prompt: "A jacket marked ₦24,000 is discounted by 15%. What is the sale price?",
-    options: ["₦20,400", "₦21,600", "₦3,600", "₦22,400"],
-    correctIndex: 0,
-    working: "The discount is 0.15 × ₦24,000 = ₦3,600. Sale price = ₦24,000 − ₦3,600 = ₦20,400.",
-    active: true,
-  },
-  {
-    id: "MTH010",
-    topic: "Percentages",
-    prompt: "A value increases from 80 to 100. What is the percentage increase?",
-    options: ["25%", "20%", "15%", "125%"],
-    correctIndex: 0,
-    working: "The increase is 20. Percentage increase = (20 ÷ 80) × 100% = 25%.",
-    active: true,
-  },
-  {
-    id: "MTH011",
-    topic: "Ratio & Proportion",
-    prompt: "Share ₦6,000 in the ratio 2:3.",
-    options: ["₦2,400 and ₦3,600", "₦2,000 and ₦4,000", "₦3,000 and ₦3,000", "₦1,200 and ₦4,800"],
-    correctIndex: 0,
-    working: "There are 5 parts. One part is ₦6,000 ÷ 5 = ₦1,200, so the shares are ₦2,400 and ₦3,600.",
-    active: true,
-  },
-  {
-    id: "MTH012",
-    topic: "Ratio & Proportion",
-    prompt: "If 4 notebooks cost ₦1,800, how much do 7 notebooks cost at the same rate?",
-    options: ["₦3,150", "₦2,800", "₦3,600", "₦2,250"],
-    correctIndex: 0,
-    working: "One notebook costs ₦1,800 ÷ 4 = ₦450. Seven cost 7 × ₦450 = ₦3,150.",
-    active: true,
-  },
-  {
-    id: "MTH013",
-    topic: "Modular Arithmetic",
-    prompt: "Find the remainder when 47 is divided by 6.",
-    options: ["5", "6", "1", "7"],
-    correctIndex: 0,
-    working: "47 = 6 × 7 + 5, so the remainder is 5.",
-    active: true,
-  },
-  {
-    id: "MTH014",
-    topic: "Modular Arithmetic",
-    prompt: "What is the least positive residue of 23 modulo 7?",
-    options: ["2", "3", "4", "5"],
-    correctIndex: 0,
-    working: "23 = 7 × 3 + 2, so the least positive residue is 2.",
-    active: true,
-  },
-  {
-    id: "MTH015",
-    topic: "Compound Interest",
-    prompt: "Find the compound interest on ₦10,000 for 2 years at 10% per annum.",
-    options: ["₦2,100", "₦2,000", "₦1,000", "₦12,100"],
-    correctIndex: 0,
-    working: "Amount = ₦10,000 × 1.1² = ₦12,100. Compound interest = ₦12,100 − ₦10,000 = ₦2,100.",
-    active: true,
-  },
-  {
-    id: "MTH016",
-    topic: "Compound Interest",
-    prompt: "₦20,000 is invested at 5% compound interest per year. What is the value after one year?",
-    options: ["₦21,000", "₦20,500", "₦25,000", "₦22,000"],
-    correctIndex: 0,
-    working: "The interest is 5% of ₦20,000 = ₦1,000. The value is ₦21,000.",
-    active: true,
-  },
-  {
-    id: "MTH017",
-    topic: "Investment",
-    prompt: "A TV costs ₦180,000 cash. On hire purchase it costs a deposit of ₦40,000 plus 12 monthly instalments of ₦13,000. How much more is paid on hire purchase?",
-    options: ["₦16,000", "₦196,000", "₦13,000", "₦4,000"],
-    correctIndex: 0,
-    working: "Hire-purchase total = ₦40,000 + 12 × ₦13,000 = ₦196,000. Extra paid = ₦196,000 − ₦180,000 = ₦16,000.",
-    active: true,
-  },
-  {
-    id: "MTH018",
-    topic: "Investment",
-    prompt: "A trader buys a bag for ₦8,000 and sells it for ₦9,200. Find the percentage profit.",
-    options: ["15%", "12%", "10%", "20%"],
-    correctIndex: 0,
-    working: "Profit = ₦9,200 − ₦8,000 = ₦1,200. Percentage profit = (₦1,200 ÷ ₦8,000) × 100% = 15%.",
-    active: true,
-  },
-  {
-    id: "MTH019",
-    topic: "Sets",
-    prompt: "In a class of 30 students, 18 study French, 14 study Spanish and 5 study both. How many study neither language?",
-    options: ["3", "5", "7", "11"],
-    correctIndex: 0,
-    working: "At least one language = 18 + 14 − 5 = 27. Neither = 30 − 27 = 3.",
-    active: true,
-  },
-  {
-    id: "MTH020",
-    topic: "Sets",
-    prompt: "If A = {1, 2, 3, 4} and B = {3, 4, 5}, find A ∩ B.",
-    options: ["{3, 4}", "{1, 2, 5}", "{1, 2, 3, 4, 5}", "{3}"],
-    correctIndex: 0,
-    working: "The intersection contains elements common to both sets: 3 and 4.",
-    active: true,
-  },
-  {
-    id: "MTH021",
-    topic: "Types of Numbers",
-    prompt: "Which of these numbers is irrational?",
-    options: ["√2", "0.25", "−7", "3/8"],
-    correctIndex: 0,
-    working: "√2 cannot be expressed as a ratio of two integers, so it is irrational.",
-    active: true,
-  },
-  {
-    id: "MTH022",
-    topic: "Types of Numbers",
-    prompt: "Which number is a prime number?",
-    options: ["29", "21", "27", "33"],
-    correctIndex: 0,
-    working: "29 has exactly two positive factors, 1 and 29. Each other option is composite.",
-    active: true,
-  },
+  ...mathematicsQuestions,
+  ...physicsMcqQuestions,
+  ...physicsTheoryQuestions,
 ];
+
+export const MATH_TOPICS = TOPICS;

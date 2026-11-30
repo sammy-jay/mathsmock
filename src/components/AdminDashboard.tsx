@@ -26,8 +26,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-import { TOPICS } from "@/lib/questions";
-import type { Attempt, Question, SiteSettings, StudentSummary, TeacherMessage } from "@/lib/types";
+import { PHYSICS_TOPICS, SUBJECTS, TOPICS } from "@/lib/questions";
+import type { Attempt, Question, QuestionType, SiteSettings, StudentSummary, TeacherMessage } from "@/lib/types";
 
 type AdminTab = "Live" | "Students" | "Attempts" | "Question bank" | "Messages" | "Settings";
 type DashboardData = {
@@ -236,7 +236,15 @@ export default function AdminDashboard() {
           {!loading && tab === "Question bank" && <QuestionBankView data={data} onAdd={() => setQuestionFormOpen(true)} onToggle={toggleQuestion} saving={saving} />}
           {!loading && tab === "Messages" && <MessagesView data={data} onSend={sendTeacherMessage} saving={saving} />}
           {!loading && tab === "Settings" && <SettingsView data={data} onSave={saveSettings} saving={saving} />}
-          {selectedAttempt && <AttemptModal attempt={selectedAttempt} onClose={() => setSelectedAttempt(null)} questions={data.questions} />}
+          {selectedAttempt && <AttemptModal
+            attempt={selectedAttempt}
+            onClose={() => setSelectedAttempt(null)}
+            onMarked={(attempt) => {
+              setSelectedAttempt(attempt);
+              setData((current) => ({ ...current, attempts: current.attempts.map((item) => item.id === attempt.id ? attempt : item) }));
+            }}
+            questions={data.questions}
+          />}
           {questionFormOpen && <QuestionForm onClose={() => setQuestionFormOpen(false)} onCreated={(question) => { setData((current) => ({ ...current, questions: [...current.questions, question] })); setQuestionFormOpen(false); }} setError={setError} />}
         </main>
       </div>
@@ -256,11 +264,11 @@ function LiveView({ activeAttempts, completedAttempts, onMessage, onReview, onTa
       <div className="live-grid">
         <section className="admin-panel live-panel"><div className="admin-panel-heading"><div><p className="eyebrow">RIGHT NOW</p><h2>In progress <span className="live-count">{activeAttempts.length} live</span></h2></div><span className="live-pulse"><span /></span></div>
           {activeAttempts.length ? <div className="live-student-list">{activeAttempts.map((attempt) => (
-            <article className="live-student-row" key={attempt.id}><div className="student-avatar">{attempt.studentName.slice(0, 1).toUpperCase()}</div><div className="live-student-copy"><strong>{attempt.studentName} <small>· {attempt.subject}</small></strong><span>Question {attempt.currentQuestion ?? 1} of {attempt.total} · {attempt.answers.filter((answer) => answer.selectedIndex !== null).length} answered</span><div className="live-progress"><span style={{ width: `${Math.min(100, (attempt.answers.filter((answer) => answer.selectedIndex !== null).length / attempt.total) * 100)}%` }} /></div></div><div className="live-time"><Clock3 size={14} />{formatTime(remainingTime(attempt))}</div><div className={`warning-count ${attempt.warnings ? "has-warning" : ""}`}><Bell size={13} />{attempt.warnings} warnings</div><button className="admin-text-button" onClick={onMessage} type="button">Message <ArrowRight size={13} /></button></article>
+            <article className="live-student-row" key={attempt.id}><div className="student-avatar">{attempt.studentName.slice(0, 1).toUpperCase()}</div><div className="live-student-copy"><strong>{attempt.studentName} <small>· {attempt.subject}</small></strong><span>Question {attempt.currentQuestion ?? 1} of {attempt.total} · {attempt.answers.filter((answer) => answer.selectedIndex !== null || Boolean(answer.response?.trim())).length} answered</span><div className="live-progress"><span style={{ width: `${Math.min(100, (attempt.answers.filter((answer) => answer.selectedIndex !== null || Boolean(answer.response?.trim())).length / attempt.total) * 100)}%` }} /></div></div><div className="live-time"><Clock3 size={14} />{formatTime(remainingTime(attempt))}</div><div className={`warning-count ${attempt.warnings ? "has-warning" : ""}`}><Bell size={13} />{attempt.warnings} warnings</div><button className="admin-text-button" onClick={onMessage} type="button">Message <ArrowRight size={13} /></button></article>
           ))}</div> : <div className="admin-empty"><span className="empty-icon"><Activity size={20} /></span><h3>Nobody is taking a test right now.</h3><p>This page updates automatically while students are working.</p></div>}
         </section>
         <section className="admin-panel recent-panel"><div className="admin-panel-heading"><div><p className="eyebrow">JUST IN</p><h2>Recent submissions</h2></div><button className="admin-text-button" onClick={() => onTab("Attempts")} type="button">All attempts <ArrowRight size={13} /></button></div>
-          {recent.length ? <div className="recent-attempts">{recent.map((attempt) => <button className="recent-attempt-row" key={attempt.id} onClick={() => onReview(attempt)} type="button"><span className={`recent-score ${percentage(attempt) >= 75 ? "score-green" : percentage(attempt) < 50 ? "score-red" : ""}`}>{percentage(attempt)}%</span><span className="recent-attempt-copy"><strong>{attempt.studentName}</strong><small>{attempt.subject} · {shortDate(attempt.createdAt)}</small></span><ArrowRight size={15} /></button>)}</div> : <p className="no-records">Finished tests will appear here.</p>}
+          {recent.length ? <div className="recent-attempts">{recent.map((attempt) => <button className="recent-attempt-row" key={attempt.id} onClick={() => onReview(attempt)} type="button"><span className={`recent-score ${attempt.markingStatus === "pending" ? "" : percentage(attempt) >= 75 ? "score-green" : percentage(attempt) < 50 ? "score-red" : ""}`}>{attempt.markingStatus === "pending" ? "…" : `${percentage(attempt)}%`}</span><span className="recent-attempt-copy"><strong>{attempt.studentName}</strong><small>{attempt.subject} · {attempt.markingStatus === "pending" ? "Marking pending" : shortDate(attempt.createdAt)}</small></span><ArrowRight size={15} /></button>)}</div> : <p className="no-records">Finished tests will appear here.</p>}
         </section>
       </div>
     </>
@@ -274,8 +282,9 @@ function StudentsView({ attempts, students, onFilter, onTab }: { attempts: Attem
       <section className="admin-panel student-table-panel"><div className="admin-panel-heading"><div><p className="eyebrow">CLASS LIST</p><h2>{students.length} {students.length === 1 ? "student" : "students"}</h2></div></div>
         {students.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>STUDENT</th><th>TESTS TAKEN</th><th>AVERAGE</th><th>LAST ACTIVE</th><th></th></tr></thead><tbody>{students.map((student) => {
           const studentAttempts = attempts.filter((attempt) => attempt.studentId === student.id);
-          const average = studentAttempts.length ? Math.round(studentAttempts.reduce((sum, attempt) => sum + percentage(attempt), 0) / studentAttempts.length) : 0;
-          return <tr key={student.id}><td><span className="table-student"><i>{student.name.slice(0, 1).toUpperCase()}</i><strong>{student.name}</strong></span></td><td>{studentAttempts.length}</td><td><span className={average >= 75 ? "strength-good" : average < 50 ? "strength-low" : ""}>{average}%</span></td><td>{shortDate(student.lastSeenAt)}</td><td><button className="table-action" onClick={() => { onFilter(student.id); onTab("Attempts"); }} type="button">View attempts <ArrowRight size={13} /></button></td></tr>;
+          const scoredAttempts = studentAttempts.filter((attempt) => attempt.markingStatus !== "pending");
+          const average = scoredAttempts.length ? Math.round(scoredAttempts.reduce((sum, attempt) => sum + percentage(attempt), 0) / scoredAttempts.length) : null;
+          return <tr key={student.id}><td><span className="table-student"><i>{student.name.slice(0, 1).toUpperCase()}</i><strong>{student.name}</strong></span></td><td>{studentAttempts.length}</td><td><span className={average === null ? "" : average >= 75 ? "strength-good" : average < 50 ? "strength-low" : ""}>{average === null ? "—" : `${average}%`}</span></td><td>{shortDate(student.lastSeenAt)}</td><td><button className="table-action" onClick={() => { onFilter(student.id); onTab("Attempts"); }} type="button">View attempts <ArrowRight size={13} /></button></td></tr>;
         })}</tbody></table></div> : <div className="admin-empty"><span className="empty-icon"><Users size={20} /></span><h3>No students yet</h3><p>Share the student page and ask each student to enter their name and complete a test.</p></div>}
       </section>
     </>
@@ -287,7 +296,7 @@ function AttemptsView({ attempts, students, selectedStudent, onFilter, onReview 
     <>
       <AdminPageIntro eyebrow="MARKING & FEEDBACK" title="All attempts" copy="Open a test to review answers and see the student’s score." />
       <section className="admin-panel attempts-panel"><div className="admin-panel-heading"><div><p className="eyebrow">SUBMISSIONS</p><h2>{attempts.length} {attempts.length === 1 ? "attempt" : "attempts"}</h2></div><select className="admin-select" onChange={(event) => onFilter(event.target.value)} value={selectedStudent}><option value="All students">All students</option>{students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}</select></div>
-        {attempts.length ? <div className="attempt-list">{attempts.map((attempt) => <article className="attempt-row" key={attempt.id}><div className={`history-score ${percentage(attempt) >= 75 ? "score-green" : percentage(attempt) < 50 ? "score-red" : ""}`}>{percentage(attempt)}<small>%</small></div><div className="attempt-main"><strong>{attempt.studentName} <span>· {attempt.subject}</span></strong><small>{shortDate(attempt.createdAt)} · {attempt.score}/{attempt.total} correct · {formatTime(attempt.durationSeconds)} taken</small></div><span className={`attempt-tag ${attempt.warnings ? "attempt-warn" : ""}`}>{attempt.warnings ? `${attempt.warnings} warnings` : "No warnings"}</span><button className="button button-outline button-small" onClick={() => onReview(attempt)} type="button">Review <Eye size={14} /></button></article>)}</div> : <div className="admin-empty"><span className="empty-icon"><CheckCircle2 size={20} /></span><h3>No finished attempts</h3><p>Completed student tests will appear here.</p></div>}
+        {attempts.length ? <div className="attempt-list">{attempts.map((attempt) => <article className="attempt-row" key={attempt.id}><div className={`history-score ${attempt.markingStatus === "pending" ? "" : percentage(attempt) >= 75 ? "score-green" : percentage(attempt) < 50 ? "score-red" : ""}`}>{attempt.markingStatus === "pending" ? "…" : <>{percentage(attempt)}<small>%</small></>}</div><div className="attempt-main"><strong>{attempt.studentName} <span>· {attempt.subject}</span></strong><small>{shortDate(attempt.createdAt)} · {attempt.markingStatus === "pending" ? "Theory marking pending" : `${attempt.score}/${attempt.total} marks`} · {formatTime(attempt.durationSeconds)} taken</small></div><span className={`attempt-tag ${attempt.warnings ? "attempt-warn" : ""}`}>{attempt.warnings ? `${attempt.warnings} warnings` : "No warnings"}</span><button className="button button-outline button-small" onClick={() => onReview(attempt)} type="button">Review <Eye size={14} /></button></article>)}</div> : <div className="admin-empty"><span className="empty-icon"><CheckCircle2 size={20} /></span><h3>No finished attempts</h3><p>Completed student tests will appear here.</p></div>}
       </section>
     </>
   );
@@ -295,12 +304,22 @@ function AttemptsView({ attempts, students, selectedStudent, onFilter, onReview 
 
 function QuestionBankView({ data, onAdd, onToggle, saving }: { data: DashboardData; onAdd: () => void; onToggle: (question: Question) => void; saving: boolean }) {
   const [topic, setTopic] = useState("All topics");
-  const questions = data.questions.filter((question) => topic === "All topics" || question.topic === topic);
+  const [subject, setSubject] = useState("All subjects");
+  const [type, setType] = useState("All sections");
+  const questions = data.questions.filter((question) =>
+    (topic === "All topics" || question.topic === topic) &&
+    (subject === "All subjects" || (question.subject ?? SUBJECTS.mathematics) === subject) &&
+    (type === "All sections" || (question.type ?? "mcq") === type),
+  );
   return (
     <>
-      <AdminPageIntro eyebrow="BUILD YOUR PAPER" title="Question bank" copy="Manage the questions students see in their practice tests." action={<button className="button button-primary" onClick={onAdd} type="button">Add question <ArrowRight size={15} /></button>} />
-      <section className="admin-panel question-bank-panel"><div className="admin-panel-heading"><div><p className="eyebrow">{data.questions.filter((question) => question.active).length} ACTIVE QUESTIONS</p><h2>{data.questions.length} questions in the bank</h2></div><select className="admin-select" onChange={(event) => setTopic(event.target.value)} value={topic}><option>All topics</option>{[...new Set([...TOPICS, ...data.questions.map((question) => question.topic)])].map((item) => <option key={item}>{item}</option>)}</select></div>
-        <div className="question-list">{questions.map((question) => <article className={`bank-question ${!question.active ? "question-disabled" : ""}`} key={question.id}><div className="question-meta"><span className="question-id">{question.id}</span><span className="question-topic">{question.topic}</span>{!question.active && <span className="hidden-badge">Hidden</span>}</div><p className="bank-question-prompt">{question.prompt}</p><div className="bank-options">{question.options.map((option, index) => <span className={question.correctIndex === index ? "bank-option-correct" : ""} key={index}><b>{String.fromCharCode(65 + index)}</b> {option}</span>)}</div><div className="bank-question-footer"><small>{question.working}</small><button className="table-action" disabled={saving} onClick={() => onToggle(question)} type="button">{question.active ? <><EyeOff size={14} /> Hide</> : <><Eye size={14} /> Restore</>}</button></div></article>)}</div>
+      <AdminPageIntro eyebrow="BUILD YOUR PAPER" title="Question bank" copy="Manage the Maths MCQs and Physics MCQ/theory questions students see in practice." action={<button className="button button-primary" onClick={onAdd} type="button">Add question <ArrowRight size={15} /></button>} />
+      <section className="admin-panel question-bank-panel"><div className="admin-panel-heading"><div><p className="eyebrow">{data.questions.filter((question) => question.active).length} ACTIVE QUESTIONS</p><h2>{data.questions.length} questions in the bank</h2></div><div className="question-filters">
+        <select className="admin-select" aria-label="Filter by subject" onChange={(event) => setSubject(event.target.value)} value={subject}><option>All subjects</option><option>{SUBJECTS.mathematics}</option><option>{SUBJECTS.physics}</option></select>
+        <select className="admin-select" aria-label="Filter by section" onChange={(event) => setType(event.target.value)} value={type}><option>All sections</option><option value="mcq">MCQ</option><option value="theory">Theory</option></select>
+        <select className="admin-select" aria-label="Filter by topic" onChange={(event) => setTopic(event.target.value)} value={topic}><option>All topics</option>{[...new Set(data.questions.map((question) => question.topic))].map((item) => <option key={item}>{item}</option>)}</select>
+      </div></div>
+        <div className="question-list">{questions.map((question) => <article className={`bank-question ${!question.active ? "question-disabled" : ""}`} key={question.id}><div className="question-meta"><span className="question-id">{question.id}</span><span className="question-topic">{question.subject ?? SUBJECTS.mathematics} · {(question.type ?? "mcq").toUpperCase()} · {question.difficulty ?? "average"} · {question.topic}</span>{!question.active && <span className="hidden-badge">Hidden</span>}</div><p className="bank-question-prompt">{question.prompt}</p>{(question.type ?? "mcq") === "mcq" ? <div className="bank-options">{(question.options ?? []).map((option, index) => <span className={question.correctIndex === index ? "bank-option-correct" : ""} key={index}><b>{String.fromCharCode(65 + index)}</b> {option}</span>)}</div> : <p className="question-mark-scheme"><b>Mark scheme ({question.marks ?? 1} marks):</b> {question.working}</p>}<div className="bank-question-footer"><small>{(question.type ?? "mcq") === "mcq" ? question.working : ""}</small><button className="table-action" disabled={saving} onClick={() => onToggle(question)} type="button">{question.active ? <><EyeOff size={14} /> Hide</> : <><Eye size={14} /> Restore</>}</button></div></article>)}</div>
       </section>
     </>
   );
@@ -351,17 +370,112 @@ function SettingsToggle({ checked, copy, name, title }: { checked: boolean; copy
   return <label className="settings-toggle"><input defaultChecked={checked} name={name} type="checkbox" /><span className="toggle-switch" /><span className="toggle-copy"><strong>{title}</strong><small>{copy}</small></span></label>;
 }
 
-function AttemptModal({ attempt, onClose, questions }: { attempt: Attempt; onClose: () => void; questions: Question[] }) {
+function AttemptModal({ attempt, onClose, onMarked, questions }: { attempt: Attempt; onClose: () => void; onMarked: (attempt: Attempt) => void; questions: Question[] }) {
+  const [marks, setMarks] = useState<Record<string, { awardedMarks: number; feedback: string }>>(() =>
+    Object.fromEntries(attempt.answers.map((answer) => [
+      answer.questionId,
+      { awardedMarks: answer.awardedMarks ?? 0, feedback: answer.feedback ?? "" },
+    ])),
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const theoryAnswers = attempt.answers.filter((answer) => {
+    const question = attempt.questionSnapshots?.find((item) => item.id === answer.questionId) ??
+      questions.find((item) => item.id === answer.questionId);
+    return (question?.type ?? "mcq") === "theory";
+  });
+  const submitMarks = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/admin/attempts/${encodeURIComponent(attempt.id)}/mark`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          answers: theoryAnswers.map((answer) => ({
+            questionId: answer.questionId,
+            awardedMarks: marks[answer.questionId]?.awardedMarks ?? 0,
+            feedback: marks[answer.questionId]?.feedback ?? "",
+          })),
+        }),
+      });
+      const result = (await response.json()) as { attempt?: Attempt; error?: string };
+      if (!response.ok || !result.attempt) throw new Error(result.error || "Theory marks could not be saved.");
+      onMarked(result.attempt);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Theory marks could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }} role="presentation">
       <section aria-labelledby="attempt-modal-title" aria-modal="true" className="attempt-modal" role="dialog">
-        <header className="modal-header"><div><p className="eyebrow">ATTEMPT REVIEW</p><h2 id="attempt-modal-title">{attempt.studentName} · {percentage(attempt)}%</h2><small>{shortDate(attempt.createdAt)} · {attempt.score} of {attempt.total} correct</small></div><button aria-label="Close review" className="admin-icon-button" onClick={onClose} type="button"><X size={18} /></button></header>
-        <div className="modal-answers">{attempt.answers.map((answer, index) => {
-          const question = questions.find((item) => item.id === answer.questionId);
+        <header className="modal-header"><div><p className="eyebrow">ATTEMPT REVIEW · {attempt.subject}</p><h2 id="attempt-modal-title">{attempt.studentName} · {attempt.markingStatus === "pending" ? "Marking pending" : `${percentage(attempt)}%`}</h2><small>{shortDate(attempt.createdAt)} · {attempt.score} of {attempt.total} marks</small></div><button aria-label="Close review" className="admin-icon-button" onClick={onClose} type="button"><X size={18} /></button></header>
+        <form className="modal-answers" onSubmit={submitMarks}>{attempt.answers.map((answer, index) => {
+          const question = attempt.questionSnapshots?.find((item) => item.id === answer.questionId) ??
+            questions.find((item) => item.id === answer.questionId);
           if (!question) return null;
-          const correct = answer.selectedIndex === question.correctIndex;
-          return <article className="modal-answer" key={answer.questionId}><span className={`modal-result ${correct ? "result-yes" : "result-no"}`}>{correct ? <Check size={14} /> : <X size={14} />}</span><div><small>QUESTION {index + 1} · {question.topic}</small><strong>{question.prompt}</strong><p>Your answer: {answer.selectedIndex === null ? "Not answered" : question.options[answer.selectedIndex]}{!correct && <span> · Correct: {question.options[question.correctIndex]}</span>}</p><em>{question.working}</em></div></article>;
-        })}</div>
+          const isTheory = (question.type ?? "mcq") === "theory";
+          const correct = !isTheory && answer.selectedIndex === question.correctIndex;
+          return (
+            <article className="modal-answer" key={answer.questionId}>
+              <span className={`modal-result ${isTheory ? "result-pending" : correct ? "result-yes" : "result-no"}`}>{isTheory ? <FileQuestion size={14} /> : correct ? <Check size={14} /> : <X size={14} />}</span>
+              <div>
+                <small>QUESTION {index + 1} · {question.topic}{isTheory ? ` · ${question.marks ?? 1} MARKS` : ""}</small>
+                <strong>{question.prompt}</strong>
+                {isTheory ? (
+                  <>
+                    <p className="admin-student-answer">Student response: {answer.response?.trim() || "No response entered."}</p>
+                    <em>Mark scheme: {question.working}</em>
+                    <label className="mark-input-label" htmlFor={`mark-${question.id}`}>Marks awarded (out of {question.marks ?? 1})</label>
+                    <input
+                      className="mark-input"
+                      id={`mark-${question.id}`}
+                      max={question.marks ?? 1}
+                      min={0}
+                      onChange={(event) => setMarks((current) => ({
+                        ...current,
+                        [question.id]: {
+                          ...current[question.id],
+                          awardedMarks: Number(event.target.value),
+                        },
+                      }))}
+                      type="number"
+                      value={marks[question.id]?.awardedMarks ?? 0}
+                    />
+                    <label className="mark-input-label" htmlFor={`feedback-${question.id}`}>Feedback for student</label>
+                    <textarea
+                      className="mark-feedback"
+                      id={`feedback-${question.id}`}
+                      maxLength={1000}
+                      onChange={(event) => setMarks((current) => ({
+                        ...current,
+                        [question.id]: {
+                          ...current[question.id],
+                          feedback: event.target.value,
+                        },
+                      }))}
+                      rows={2}
+                      value={marks[question.id]?.feedback ?? ""}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <p>Your answer: {answer.selectedIndex === null ? "Not answered" : question.options?.[answer.selectedIndex]}
+                      {!correct && <span> · Correct: {question.options?.[question.correctIndex ?? -1]}</span>}
+                    </p>
+                    <em>{question.working}</em>
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })}
+          {error && <p className="inline-notice" role="status">{error}</p>}
+          {theoryAnswers.length > 0 && <div className="modal-actions"><button className="button button-primary" disabled={saving} type="submit">{saving ? "Saving…" : "Save theory marks"} <Check size={14} /></button></div>}
+        </form>
       </section>
     </div>
   );
@@ -369,22 +483,35 @@ function AttemptModal({ attempt, onClose, questions }: { attempt: Attempt; onClo
 
 function QuestionForm({ onClose, onCreated, setError }: { onClose: () => void; onCreated: (question: Question) => void; setError: (message: string) => void }) {
   const [saving, setSaving] = useState(false);
+  const [subject, setSubject] = useState<string>(SUBJECTS.mathematics);
+  const [type, setType] = useState<QuestionType>("mcq");
+  const [difficulty, setDifficulty] = useState("average");
   const [topic, setTopic] = useState(TOPICS[0]);
+  const topicOptions = subject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS;
+  const changeSubject = (value: string) => {
+    setSubject(value);
+    setType("mcq");
+    setTopic(value === SUBJECTS.physics ? PHYSICS_TOPICS[0] : TOPICS[0]);
+  };
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const options = [0, 1, 2, 3].map((index) => String(form.get(`option${index}`) || ""));
+    const options = type === "mcq" ? [0, 1, 2, 3].map((index) => String(form.get(`option${index}`) || "")) : undefined;
     setSaving(true);
     try {
       const response = await fetch("/api/admin/questions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          subject,
+          type,
+          difficulty,
           topic,
           prompt: form.get("prompt"),
           options,
-          correctIndex: Number(form.get("correctIndex")),
+          correctIndex: type === "mcq" ? Number(form.get("correctIndex")) : undefined,
           working: form.get("working"),
+          marks: type === "theory" ? Number(form.get("marks")) : undefined,
         }),
       });
       const data = (await response.json()) as { question?: Question; error?: string };
@@ -402,11 +529,22 @@ function QuestionForm({ onClose, onCreated, setError }: { onClose: () => void; o
       <section aria-labelledby="question-form-title" aria-modal="true" className="question-form-modal" role="dialog">
         <header className="modal-header"><div><p className="eyebrow">QUESTION BANK</p><h2 id="question-form-title">Add a question</h2></div><button aria-label="Close form" className="admin-icon-button" onClick={onClose} type="button"><X size={18} /></button></header>
         <form className="question-create-form" onSubmit={submit}>
-          <label htmlFor="question-topic">Topic</label><select id="question-topic" onChange={(event) => setTopic(event.target.value)} value={topic}>{TOPICS.map((item) => <option key={item}>{item}</option>)}</select>
+          <label htmlFor="question-subject">Subject</label><select id="question-subject" onChange={(event) => changeSubject(event.target.value)} value={subject}><option>{SUBJECTS.mathematics}</option><option>{SUBJECTS.physics}</option></select>
+          <label htmlFor="question-type">Section</label><select id="question-type" onChange={(event) => setType(event.target.value as QuestionType)} value={type}><option value="mcq">MCQ</option><option disabled={subject !== SUBJECTS.physics} value="theory">Theory</option></select>
+          <label htmlFor="question-difficulty">Difficulty</label><select id="question-difficulty" onChange={(event) => setDifficulty(event.target.value)} value={difficulty}><option value="simple">Simple</option><option value="average">Average</option><option value="challenging">Challenging</option></select>
+          <label htmlFor="question-topic">Topic</label><select id="question-topic" onChange={(event) => setTopic(event.target.value)} value={topic}>{topicOptions.map((item) => <option key={item}>{item}</option>)}</select>
           <label htmlFor="question-prompt">Question</label><textarea id="question-prompt" maxLength={1000} name="prompt" required rows={3} />
-          <div className="option-form-grid">{[0, 1, 2, 3].map((index) => <div key={index}><label htmlFor={`question-option-${index}`}>Option {String.fromCharCode(65 + index)}</label><input id={`question-option-${index}`} maxLength={300} name={`option${index}`} required /></div>)}</div>
-          <label htmlFor="correct-option">Correct answer</label><select id="correct-option" name="correctIndex">{[0, 1, 2, 3].map((index) => <option key={index} value={index}>Option {String.fromCharCode(65 + index)}</option>)}</select>
-          <label htmlFor="question-working">Working / explanation</label><textarea id="question-working" maxLength={2000} name="working" rows={3} />
+          {type === "mcq" ? (
+            <>
+              <div className="option-form-grid">{[0, 1, 2, 3].map((index) => <div key={index}><label htmlFor={`question-option-${index}`}>Option {String.fromCharCode(65 + index)}</label><input id={`question-option-${index}`} maxLength={300} name={`option${index}`} required /></div>)}</div>
+              <label htmlFor="correct-option">Correct answer</label><select id="correct-option" name="correctIndex">{[0, 1, 2, 3].map((index) => <option key={index} value={index}>Option {String.fromCharCode(65 + index)}</option>)}</select>
+            </>
+          ) : (
+            <>
+              <label htmlFor="question-marks">Maximum marks</label><input id="question-marks" max={20} min={1} name="marks" required type="number" defaultValue={5} />
+            </>
+          )}
+          <label htmlFor="question-working">{type === "theory" ? "Mark scheme" : "Working / explanation"}</label><textarea id="question-working" maxLength={5000} name="working" required={type === "theory"} rows={3} />
           <div className="modal-actions"><button className="button button-quiet" onClick={onClose} type="button">Cancel</button><button className="button button-primary" disabled={saving} type="submit">{saving ? "Saving…" : "Add question"} <ArrowRight size={14} /></button></div>
         </form>
       </section>

@@ -7,7 +7,6 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
-  ChevronDown,
   CircleHelp,
   Clock3,
   Flag,
@@ -26,8 +25,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
-import { seedQuestions, SUBJECT, TOPICS } from "@/lib/questions";
-import type { Attempt, AttemptAnswer, Question, SiteSettings, TeacherMessage } from "@/lib/types";
+import { PHYSICS_TOPICS, seedQuestions, SUBJECTS, TOPICS } from "@/lib/questions";
+import type { Attempt, AttemptAnswer, Question, QuestionType, SiteSettings, TeacherMessage } from "@/lib/types";
 
 const STUDENT_KEY = "mathsmock.student";
 const attemptsStorageKey = (name: string) => `mathsmock.attempts.${name.trim().toLocaleLowerCase()}`;
@@ -78,7 +77,9 @@ function displayDate(value: string): string {
 }
 
 function scorePercent(attempt: Attempt): number {
-  return attempt.total ? Math.round((attempt.score / attempt.total) * 100) : 0;
+  return attempt.total && attempt.markingStatus !== "pending"
+    ? Math.round((attempt.score / attempt.total) * 100)
+    : 0;
 }
 
 function getSavedName(): string {
@@ -105,11 +106,14 @@ export default function StudentApp() {
   const [settings, setSettings] = useState(defaultSettings);
   const [notice, setNotice] = useState("");
   const [selectedTopics, setSelectedTopics] = useState<string[]>(TOPICS);
+  const [selectedSubject, setSelectedSubject] = useState<string>(SUBJECTS.mathematics);
+  const [selectedType, setSelectedType] = useState<QuestionType>("mcq");
   const [questionCount, setQuestionCount] = useState(10);
   const [mix, setMix] = useState<QuestionMix>("Mixed");
   const [testQuestions, setTestQuestions] = useState<Question[]>([]);
   const [optionOrders, setOptionOrders] = useState<Record<string, number[]>>({});
   const [answers, setAnswers] = useState<Record<string, number | null>>({});
+  const [writtenAnswers, setWrittenAnswers] = useState<Record<string, string>>({});
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [questionIndex, setQuestionIndex] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -191,12 +195,25 @@ export default function StudentApp() {
     const questionById = new Map(questions.map((question) => [question.id, question]));
     return new Set(
       mostRecent.answers
-        .filter((answer) => questionById.get(answer.questionId)?.correctIndex !== answer.selectedIndex)
+        .filter((answer) => {
+          const question = mostRecent.questionSnapshots?.find((item) => item.id === answer.questionId) ??
+            questionById.get(answer.questionId);
+          if (!question) return false;
+          if ((question.type ?? "mcq") === "theory") {
+            return answer.awardedMarks !== undefined && answer.awardedMarks < (question.marks ?? 1);
+          }
+          return question.correctIndex !== answer.selectedIndex;
+        })
         .map((answer) => answer.questionId),
     );
   }, [attempts, questions]);
   const currentQuestion = testQuestions[questionIndex];
-  const answeredCount = Object.values(answers).filter((answer) => answer !== null && answer !== undefined).length;
+  const answeredCount = testQuestions.filter((question) =>
+    (question.type ?? "mcq") === "theory"
+      ? Boolean(writtenAnswers[question.id]?.trim())
+      : answers[question.id] !== null && answers[question.id] !== undefined,
+  ).length;
+  const subjectAttempts = attempts.filter((attempt) => attempt.subject === selectedSubject);
   const unreadCount = messages.filter((message) => message.sender === "teacher" && !message.read).length;
 
   const recordWarning = useCallback(
@@ -224,24 +241,33 @@ export default function StudentApp() {
       const submittedAnswers: AttemptAnswer[] = testQuestions.map((question) => ({
         questionId: question.id,
         selectedIndex: answers[question.id] ?? null,
+        ...((question.type ?? "mcq") === "theory"
+          ? { response: writtenAnswers[question.id] ?? "" }
+          : {}),
         flagged: Boolean(flags[question.id]),
       }));
-      const localScore = submittedAnswers.reduce(
-        (total, answer, index) =>
-          total + (answer.selectedIndex === testQuestions[index].correctIndex ? 1 : 0),
+      const localScore = submittedAnswers.reduce((total, answer, index) => {
+        const question = testQuestions[index];
+        return total + ((question.type ?? "mcq") === "mcq" && answer.selectedIndex === question.correctIndex ? 1 : 0);
+      }, 0);
+      const totalMarks = testQuestions.reduce(
+        (total, question) => total + ((question.type ?? "mcq") === "theory" ? question.marks ?? 1 : 1),
         0,
       );
+      const hasTheory = testQuestions.some((question) => (question.type ?? "mcq") === "theory");
       const localAttempt: Attempt = {
         id: crypto.randomUUID(),
         studentName,
-        subject: SUBJECT,
+        subject: selectedSubject,
         answers: submittedAnswers,
+        questionSnapshots: testQuestions,
         score: localScore,
-        total: testQuestions.length,
+        total: totalMarks,
         warnings,
         durationSeconds: Math.max(0, testQuestions.length * settings.secondsPerQuestion - secondsLeft),
         createdAt: new Date().toISOString(),
         status: "completed",
+        markingStatus: hasTheory ? "pending" : "marked",
       };
       setResult(localAttempt);
       setTab("History");
@@ -285,7 +311,7 @@ export default function StudentApp() {
 
       if (automatic) setNotice("Time or warning limit reached. Your test was submitted automatically.");
     },
-    [activeAttemptId, answers, flags, isTesting, secondsLeft, settings.secondsPerQuestion, studentName, testQuestions, warnings],
+    [activeAttemptId, answers, flags, isTesting, secondsLeft, selectedSubject, settings.secondsPerQuestion, studentName, testQuestions, warnings, writtenAnswers],
   );
   useEffect(() => {
     finishTestRef.current = finishTest;
@@ -311,6 +337,9 @@ export default function StudentApp() {
       const progress: AttemptAnswer[] = testQuestions.map((question) => ({
         questionId: question.id,
         selectedIndex: answers[question.id] ?? null,
+        ...((question.type ?? "mcq") === "theory"
+          ? { response: writtenAnswers[question.id] ?? "" }
+          : {}),
         flagged: Boolean(flags[question.id]),
       }));
       void fetch(`/api/attempts/live/${encodeURIComponent(activeAttemptId)}`, {
@@ -331,7 +360,7 @@ export default function StudentApp() {
       });
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [activeAttemptId, answers, flags, isTesting, questionIndex, studentName, testQuestions, warnings]);
+  }, [activeAttemptId, answers, flags, isTesting, questionIndex, studentName, testQuestions, warnings, writtenAnswers]);
 
   useEffect(() => {
     if (!isTesting) return;
@@ -344,10 +373,11 @@ export default function StudentApp() {
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       if (event.key === "ArrowRight") setQuestionIndex((current) => Math.min(current + 1, testQuestions.length - 1));
       if (event.key === "ArrowLeft") setQuestionIndex((current) => Math.max(current - 1, 0));
       const answerIndex = ["a", "b", "c", "d"].indexOf(event.key.toLowerCase());
-      if (answerIndex !== -1 && currentQuestion) {
+      if (answerIndex !== -1 && currentQuestion && (currentQuestion.type ?? "mcq") === "mcq") {
         const originalIndex = optionOrders[currentQuestion.id]?.[answerIndex] ?? answerIndex;
         setAnswers((current) => ({ ...current, [currentQuestion.id]: originalIndex }));
       }
@@ -366,18 +396,30 @@ export default function StudentApp() {
   }, [currentQuestion, isTesting, optionOrders, settings.fullscreenRequired, testQuestions.length]);
 
   const startTest = () => {
-    let pool = questions.filter((question) => question.active && selectedTopics.includes(question.topic));
+    let pool = questions.filter((question) =>
+      question.active &&
+      (question.subject ?? SUBJECTS.mathematics) === selectedSubject &&
+      (question.type ?? "mcq") === selectedType &&
+      selectedTopics.includes(question.topic),
+    );
     if (mix === "New first") pool = pool.filter((question) => !solvedQuestionIds.has(question.id));
     if (mix === "Retry mistakes") pool = pool.filter((question) => mistakeQuestionIds.has(question.id));
     if (mix === "Weak topics") {
       const topicScores = new Map<string, { correct: number; total: number }>();
       for (const attempt of attempts) {
         for (const answer of attempt.answers) {
-          const question = questions.find((item) => item.id === answer.questionId);
+          const question = attempt.questionSnapshots?.find((item) => item.id === answer.questionId) ??
+            questions.find((item) => item.id === answer.questionId);
           if (!question || !selectedTopics.includes(question.topic)) continue;
           const score = topicScores.get(question.topic) ?? { correct: 0, total: 0 };
-          score.total += 1;
-          if (question.correctIndex === answer.selectedIndex) score.correct += 1;
+          if ((question.type ?? "mcq") === "theory") {
+            if (answer.awardedMarks === undefined) continue;
+            score.total += question.marks ?? 1;
+            score.correct += answer.awardedMarks;
+          } else {
+            score.total += 1;
+            if (question.correctIndex === answer.selectedIndex) score.correct += 1;
+          }
           topicScores.set(question.topic, score);
         }
       }
@@ -397,16 +439,26 @@ export default function StudentApp() {
       );
       return;
     }
-    const selected = shuffle(pool).slice(0, Math.min(questionCount, pool.length));
+    const count = Math.min(questionCount, pool.length);
+    const simpleLimit = Math.floor(count * 0.1);
+    const harderQuestions = shuffle(pool.filter((question) => question.difficulty !== "simple"));
+    const simpleQuestions = shuffle(pool.filter((question) => question.difficulty === "simple"));
+    const selected = shuffle([
+      ...harderQuestions.slice(0, count - Math.min(simpleLimit, simpleQuestions.length)),
+      ...simpleQuestions.slice(0, simpleLimit),
+    ]);
     const orders = Object.fromEntries(
       selected.map((question) => [
         question.id,
-        settings.shuffleOptions ? shuffle([0, 1, 2, 3]) : [0, 1, 2, 3],
+        settings.shuffleOptions && (question.type ?? "mcq") === "mcq"
+          ? shuffle([0, 1, 2, 3])
+          : [0, 1, 2, 3],
       ]),
     );
     setTestQuestions(selected);
     setOptionOrders(orders);
     setAnswers({});
+    setWrittenAnswers({});
     setFlags({});
     setQuestionIndex(0);
     setWarnings(0);
@@ -503,8 +555,8 @@ export default function StudentApp() {
         </div>
         <section className="welcome-card">
           <div className="eyebrow"><Sparkles size={14} /> YOUR PRACTICE SPACE</div>
-          <h1>Ready to make<br />maths <em>make sense?</em></h1>
-          <p>Work through a mock test, see what you know, and build confidence one question at a time.</p>
+          <h1>Ready to make<br />learning <em>make sense?</em></h1>
+          <p>Choose Maths or Physics, work through a practice test, and build confidence one question at a time.</p>
           <form onSubmit={registerStudent} className="name-form">
             <label htmlFor="student-name">What should we call you?</label>
             <input
@@ -523,7 +575,7 @@ export default function StudentApp() {
           <div className="privacy-note"><LockKeyhole size={13} /> No account or password needed. Just your name.</div>
           {notice && <p className="inline-notice" role="status">{notice}</p>}
         </section>
-        <div className="welcome-footer"><span>MATHEMATICS · PAPER 1</span><span>WAEC / NECO · IGCSE STYLE</span></div>
+        <div className="welcome-footer"><span>MATHEMATICS · PHYSICS</span><span>YEAR 10 PRACTICE</span></div>
       </main>
     );
   }
@@ -547,7 +599,7 @@ export default function StudentApp() {
         <section className="exam-content">
           <div className="exam-heading">
             <div>
-              <p className="eyebrow">QUESTION {questionIndex + 1} OF {testQuestions.length} <span>·</span> {currentQuestion.topic.toUpperCase()}</p>
+              <p className="eyebrow">QUESTION {questionIndex + 1} OF {testQuestions.length} <span>·</span> {(currentQuestion.type ?? "mcq") === "theory" ? `${currentQuestion.marks ?? 1} MARKS · ` : ""}{currentQuestion.topic.toUpperCase()}</p>
               <h1>Take your time.<br /><em>You’ve got this.</em></h1>
             </div>
             <button
@@ -560,8 +612,23 @@ export default function StudentApp() {
           </div>
           <article className="question-card">
             <p className="question-text">{currentQuestion.prompt}</p>
-            <div className="answer-list">
-              {order.map((originalIndex, displayIndex) => (
+            {(currentQuestion.type ?? "mcq") === "theory" ? (
+              <div className="theory-answer">
+                <label htmlFor={`answer-${currentQuestion.id}`}>Write your answer and show your working</label>
+                <textarea
+                  autoComplete="off"
+                  id={`answer-${currentQuestion.id}`}
+                  maxLength={5000}
+                  onChange={(event) => setWrittenAnswers((current) => ({ ...current, [currentQuestion.id]: event.target.value }))}
+                  placeholder="Type your explanation, calculations, and final answer…"
+                  rows={9}
+                  value={writtenAnswers[currentQuestion.id] ?? ""}
+                />
+                <small>Your theory response will be sent to your teacher for marking.</small>
+              </div>
+            ) : (
+              <div className="answer-list">
+                {order.map((originalIndex, displayIndex) => (
                 <button
                   aria-pressed={answers[currentQuestion.id] === originalIndex}
                   className={`answer-option ${answers[currentQuestion.id] === originalIndex ? "answer-selected" : ""}`}
@@ -570,24 +637,32 @@ export default function StudentApp() {
                   type="button"
                 >
                   <span className="answer-letter">{String.fromCharCode(65 + displayIndex)}</span>
-                  <span>{currentQuestion.options[originalIndex]}</span>
+                  <span>{currentQuestion.options?.[originalIndex]}</span>
                   {answers[currentQuestion.id] === originalIndex && <Check size={17} />}
                 </button>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
             <div className="question-pager">
               <span>{answeredCount} of {testQuestions.length} answered</span>
               <div className="question-jumps">
                 {testQuestions.map((question, index) => (
+                  (() => {
+                    const isAnswered = (question.type ?? "mcq") === "theory"
+                      ? Boolean(writtenAnswers[question.id]?.trim())
+                      : answers[question.id] !== undefined && answers[question.id] !== null;
+                    return (
                   <button
                     aria-label={`Question ${index + 1}${flags[question.id] ? ", flagged" : ""}`}
-                    className={`question-jump ${questionIndex === index ? "jump-current" : ""} ${answers[question.id] !== undefined && answers[question.id] !== null ? "jump-answered" : ""} ${flags[question.id] ? "jump-flagged" : ""}`}
+                    className={`question-jump ${questionIndex === index ? "jump-current" : ""} ${isAnswered ? "jump-answered" : ""} ${flags[question.id] ? "jump-flagged" : ""}`}
                     key={question.id}
                     onClick={() => setQuestionIndex(index)}
                     type="button"
                   >
                     {index + 1}
                   </button>
+                    );
+                  })()
                 ))}
               </div>
               <span>{warnings} / {settings.warningLimit} warnings</span>
@@ -622,6 +697,7 @@ export default function StudentApp() {
 
   if (result) {
     const percentage = scorePercent(result);
+    const pendingMark = result.markingStatus === "pending";
     return (
       <main className="result-page">
         <div className="result-topbar">
@@ -629,40 +705,53 @@ export default function StudentApp() {
           <button className="button button-quiet" onClick={() => setResult(null)} type="button">Back to practice</button>
         </div>
         <section className="result-card">
-          <div className={`result-medallion ${percentage >= 60 ? "result-good" : ""}`}>
-            {percentage >= 60 ? <CheckCircle2 size={31} /> : <Target size={31} />}
+          <div className={`result-medallion ${percentage >= 60 && !pendingMark ? "result-good" : ""}`}>
+            {pendingMark ? <Clock3 size={31} /> : percentage >= 60 ? <CheckCircle2 size={31} /> : <Target size={31} />}
           </div>
           <p className="eyebrow">TEST COMPLETE</p>
-          <h1>{percentage >= 75 ? "Brilliant work." : percentage >= 50 ? "Good effort." : "Every attempt counts."}</h1>
-          <p className="result-subtitle">{studentName}, here’s your {SUBJECT.toLowerCase()} result.</p>
-          <div className="score-display"><strong>{percentage}<small>%</small></strong><span>{result.score} correct out of {result.total}</span></div>
+          <h1>{pendingMark ? "Answers submitted." : percentage >= 75 ? "Brilliant work." : percentage >= 50 ? "Good effort." : "Every attempt counts."}</h1>
+          <p className="result-subtitle">{studentName}, here’s your {result.subject.toLowerCase()} result.</p>
+          {pendingMark
+            ? <div className="score-display"><strong>Pending</strong><span>Your theory answers are waiting for your teacher to mark.</span></div>
+            : <div className="score-display"><strong>{percentage}<small>%</small></strong><span>{result.score} marks out of {result.total}</span></div>}
           <div className="result-stats">
             <div><Clock3 size={16} /><span>TIME TAKEN</span><strong>{prettyDuration(result.durationSeconds)}</strong></div>
             <div><Bell size={16} /><span>WARNINGS</span><strong>{result.warnings}</strong></div>
-            <div><BookOpen size={16} /><span>QUESTIONS</span><strong>{result.total}</strong></div>
+            <div><BookOpen size={16} /><span>QUESTIONS</span><strong>{result.answers.length}</strong></div>
           </div>
           <div className="review-list">
             <h2>Let’s review</h2>
             {result.answers.map((answer, index) => {
-              const question = questions.find((item) => item.id === answer.questionId);
+              const question = result.questionSnapshots?.find((item) => item.id === answer.questionId) ??
+                questions.find((item) => item.id === answer.questionId);
               if (!question) return null;
-              const correct = answer.selectedIndex === question.correctIndex;
+              const isTheory = (question.type ?? "mcq") === "theory";
+              const correct = !isTheory && answer.selectedIndex === question.correctIndex;
               return (
                 <article className="review-item" key={answer.questionId}>
-                  <div className={`review-icon ${correct ? "review-correct" : "review-incorrect"}`}>
-                    {correct ? <Check size={15} /> : <X size={15} />}
+                  <div className={`review-icon ${pendingMark && isTheory ? "" : correct ? "review-correct" : "review-incorrect"}`}>
+                    {pendingMark && isTheory ? <Clock3 size={15} /> : correct ? <Check size={15} /> : <X size={15} />}
                   </div>
                   <div className="review-copy">
-                    <small>QUESTION {index + 1} · {question.topic}</small>
+                    <small>QUESTION {index + 1} · {question.topic}{isTheory ? ` · ${question.marks ?? 1} MARKS` : ""}</small>
                     <strong>{question.prompt}</strong>
-                    {settings.showSolutions && (
+                    {isTheory ? (
+                      <>
+                        <p className="student-response"><b>Your response:</b> {answer.response?.trim() || "No response entered."}</p>
+                        {pendingMark
+                          ? <p>Your teacher will review this written answer.</p>
+                          : <p>{answer.awardedMarks ?? 0}/{question.marks ?? 1} marks. {answer.feedback || ""}</p>}
+                      </>
+                    ) : settings.showSolutions && (
                       <p>
-                        {correct ? "Correct. " : `Correct answer: ${question.options[question.correctIndex]}. `}
+                        {correct ? "Correct. " : `Correct answer: ${question.options?.[question.correctIndex ?? -1]}. `}
                         {question.working}
                       </p>
                     )}
                   </div>
-                  <span className={correct ? "review-mark correct-mark" : "review-mark wrong-mark"}>{correct ? "Correct" : "Review"}</span>
+                  <span className={pendingMark && isTheory ? "review-mark" : correct ? "review-mark correct-mark" : "review-mark wrong-mark"}>
+                    {pendingMark && isTheory ? "Pending" : isTheory ? `${answer.awardedMarks ?? 0}/${question.marks ?? 1}` : correct ? "Correct" : "Review"}
+                  </span>
                 </article>
               );
             })}
@@ -728,10 +817,21 @@ export default function StudentApp() {
               questionCount={questionCount}
               questions={questions}
               selectedTopics={selectedTopics}
+              selectedSubject={selectedSubject}
+              selectedType={selectedType}
+              onSubject={(subject) => {
+                setSelectedSubject(subject);
+                setSelectedType("mcq");
+                setSelectedTopics(subject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS);
+              }}
+              onType={(type) => {
+                setSelectedType(type);
+                setSelectedTopics(selectedSubject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS);
+              }}
               studentName={studentName}
             />
           )}
-          {tab === "Progress" && <ProgressView attempts={attempts} questions={questions} onPractice={() => setTab("Practice")} />}
+          {tab === "Progress" && <ProgressView attempts={subjectAttempts} questions={questions} onPractice={() => setTab("Practice")} topics={selectedSubject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS} />}
           {tab === "History" && <HistoryView attempts={attempts} onReview={setResult} />}
           {tab === "Inbox" && (
             <InboxView
@@ -744,7 +844,7 @@ export default function StudentApp() {
           )}
         </main>
       </div>
-      <footer className="app-footer"><span>MATHEMATICS — PAPER 1</span><span>YOU’RE DOING BETTER THAN YOU THINK <span className="footer-spark">✳</span></span></footer>
+      <footer className="app-footer"><span>MATHEMATICS · PHYSICS</span><span>YOU’RE DOING BETTER THAN YOU THINK <span className="footer-spark">✳</span></span></footer>
     </div>
   );
 }
@@ -759,17 +859,36 @@ function PracticeView(props: {
   questionCount: number;
   questions: Question[];
   selectedTopics: string[];
+  selectedSubject: string;
+  selectedType: QuestionType;
+  onSubject: (subject: string) => void;
+  onType: (type: QuestionType) => void;
   studentName: string;
 }) {
-  const { attempts, mix, onCount, onMix, onStart, onTopics, questionCount, questions, selectedTopics, studentName } = props;
-  const average = attempts.length
-    ? Math.round(attempts.reduce((sum, attempt) => sum + scorePercent(attempt), 0) / attempts.length)
+  const { attempts, mix, onCount, onMix, onStart, onTopics, questionCount, questions, selectedTopics, selectedSubject, selectedType, onSubject, onType, studentName } = props;
+  const topicList = selectedSubject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS;
+  const activeCount = questions.filter((question) =>
+    question.active &&
+    (question.subject ?? SUBJECTS.mathematics) === selectedSubject &&
+    (question.type ?? "mcq") === selectedType,
+  ).length;
+  const selectableCount = questions.filter((question) =>
+    question.active &&
+    (question.subject ?? SUBJECTS.mathematics) === selectedSubject &&
+    (question.type ?? "mcq") === selectedType &&
+    selectedTopics.includes(question.topic),
+  ).length;
+  const countLimit = Math.max(1, Math.min(20, selectableCount));
+  const displayedCount = Math.min(questionCount, countLimit);
+  const scoredAttempts = attempts.filter((attempt) => attempt.markingStatus !== "pending");
+  const average = scoredAttempts.length
+    ? Math.round(scoredAttempts.reduce((sum, attempt) => sum + scorePercent(attempt), 0) / scoredAttempts.length)
     : 0;
   const latest = attempts[0];
   const greeting = new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening";
   const topicToggle = (topic: string) => {
     if (topic === "All topics") {
-      onTopics(selectedTopics.length === TOPICS.length ? [] : [...TOPICS]);
+      onTopics(selectedTopics.length === topicList.length ? [] : [...topicList]);
       return;
     }
     onTopics(selectedTopics.includes(topic) ? selectedTopics.filter((item) => item !== topic) : [...selectedTopics, topic]);
@@ -785,36 +904,51 @@ function PracticeView(props: {
     <>
       <section className="page-intro">
         <div><p className="eyebrow">YOUR STUDY DESK</p><h1>{greeting}, {studentName.split(" ")[0]}<span className="heading-period">.</span></h1>
-          <p>Year 10 Mathematics Paper 1 practice — questions styled on WAEC/NECO objectives and Cambridge IGCSE Paper 1.</p></div>
+          <p>{selectedSubject === SUBJECTS.physics ? "Year 10 Physics practice, based on your weekly syllabus." : "Year 10 Mathematics Paper 1 practice — harder questions styled on WAEC/NECO objectives and Cambridge IGCSE Paper 1."}</p></div>
         <div className="intro-doodle" aria-hidden="true">x²<br /><span>∑</span></div>
       </section>
       <div className="practice-grid">
         <section className="panel test-builder">
           <div className="panel-heading">
             <div><p className="eyebrow">YOUR NEXT SESSION</p><h2>Start a mock test</h2></div>
-            <span className="availability-pill"><span />{questions.filter((question) => question.active).length} questions available</span>
+            <span className="availability-pill"><span />{activeCount} questions available</span>
           </div>
           <div className="field-block">
             <label>Subject</label>
-            <button className="select-like" type="button">{SUBJECT}<ChevronDown size={16} /></button>
+            <div className="topic-pills">
+              {[SUBJECTS.mathematics, SUBJECTS.physics].map((subject) => (
+                <button className={`topic-pill ${selectedSubject === subject ? "topic-selected" : ""}`} key={subject} onClick={() => onSubject(subject)} type="button">{subject}</button>
+              ))}
+            </div>
           </div>
+          {selectedSubject === SUBJECTS.physics && (
+            <div className="field-block">
+              <label>Physics section</label>
+              <div className="topic-pills">
+                {(["mcq", "theory"] as QuestionType[]).map((type) => (
+                  <button className={`topic-pill ${selectedType === type ? "topic-selected" : ""}`} key={type} onClick={() => onType(type)} type="button">{type === "mcq" ? "MCQ" : "Theory"}</button>
+                ))}
+              </div>
+              {selectedType === "theory" && <small className="theory-note">Theory responses are written and sent to your teacher for marking.</small>}
+            </div>
+          )}
           <div className="field-block">
             <div className="label-row"><label>Topics</label><span>{selectedTopics.length} selected</span></div>
             <div className="topic-pills">
-              <button className={`topic-pill ${selectedTopics.length === TOPICS.length ? "topic-selected" : ""}`} onClick={() => topicToggle("All topics")} type="button">
-                {selectedTopics.length === TOPICS.length && <Check size={13} />}All topics
+              <button className={`topic-pill ${selectedTopics.length === topicList.length ? "topic-selected" : ""}`} onClick={() => topicToggle("All topics")} type="button">
+                {selectedTopics.length === topicList.length && <Check size={13} />}All topics
               </button>
-              {TOPICS.map((topic) => (
-                <button className={`topic-pill ${selectedTopics.includes(topic) && selectedTopics.length < TOPICS.length ? "topic-selected" : ""}`} key={topic} onClick={() => topicToggle(topic)} type="button">
-                  {selectedTopics.includes(topic) && selectedTopics.length < TOPICS.length && <Check size={13} />}{topic}
+              {topicList.map((topic) => (
+                <button className={`topic-pill ${selectedTopics.includes(topic) && selectedTopics.length < topicList.length ? "topic-selected" : ""}`} key={topic} onClick={() => topicToggle(topic)} type="button">
+                  {selectedTopics.includes(topic) && selectedTopics.length < topicList.length && <Check size={13} />}{topic}
                 </button>
               ))}
             </div>
           </div>
           <div className="field-block">
-            <div className="label-row"><label htmlFor="question-range">Number of questions</label><strong>{questionCount}</strong></div>
-            <input className="range-input" id="question-range" max={20} min={5} onChange={(event) => onCount(Number(event.target.value))} step={5} type="range" value={questionCount} />
-            <div className="count-options">{[5, 10, 15, 20].map((count) => <button className={questionCount === count ? "count-active" : ""} key={count} onClick={() => onCount(count)} type="button">{count}</button>)}</div>
+            <div className="label-row"><label htmlFor="question-range">Number of questions</label><strong>{displayedCount}</strong></div>
+            <input className="range-input" id="question-range" max={countLimit} min={Math.min(5, countLimit)} onChange={(event) => onCount(Number(event.target.value))} step={1} type="range" value={displayedCount} />
+            <div className="count-options">{[5, 10, 15, 20].map((count) => <button className={displayedCount === count ? "count-active" : ""} disabled={count > selectableCount} key={count} onClick={() => onCount(count)} type="button">{count}</button>)}</div>
           </div>
           <div className="field-block">
             <label>Question mix</label>
@@ -825,10 +959,11 @@ function PracticeView(props: {
                 </button>
               ))}
             </div>
+            <small className="theory-note">Most questions are average or challenging; simple questions are capped at 10% of each test.</small>
           </div>
           <div className="test-start-row">
-            <span><Clock3 size={15} /> {questionCount} questions · {Math.ceil(questionCount * 1.2)} min · proctored</span>
-            <button className="button button-primary" disabled={!selectedTopics.length} onClick={onStart} type="button">Start proctored test <ArrowRight size={16} /></button>
+            <span><Clock3 size={15} /> Up to {displayedCount} questions · {Math.ceil(displayedCount * 1.2)} min · proctored</span>
+            <button className="button button-primary" disabled={!selectedTopics.length || !selectableCount} onClick={onStart} type="button">Start proctored test <ArrowRight size={16} /></button>
           </div>
         </section>
         <aside className="practice-aside">
@@ -846,7 +981,7 @@ function PracticeView(props: {
             <div className="snapshot-stats"><div><span>Tests taken</span><strong>{attempts.length}</strong></div><div><span>Average</span><strong>{average}%</strong></div></div>
             <div className="snapshot-progress"><span style={{ width: `${Math.min(100, (new Set(attempts.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId))).size / Math.max(questions.length, 1)) * 100)}%` }} /></div>
             <p>You’ve practised {new Set(attempts.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId))).size} of {questions.length} questions in this subject.</p>
-            {latest && <button className="text-button" type="button">Last score: {scorePercent(latest)}%</button>}
+            {latest && <button className="text-button" type="button">Last score: {latest.markingStatus === "pending" ? "Marking pending" : `${scorePercent(latest)}%`}</button>}
           </section>
         </aside>
       </div>
@@ -854,20 +989,29 @@ function PracticeView(props: {
   );
 }
 
-function ProgressView({ attempts, questions, onPractice }: { attempts: Attempt[]; questions: Question[]; onPractice: () => void }) {
-  const average = attempts.length
-    ? Math.round(attempts.reduce((sum, attempt) => sum + scorePercent(attempt), 0) / attempts.length)
+function ProgressView({ attempts, questions, onPractice, topics: topicNames }: { attempts: Attempt[]; questions: Question[]; onPractice: () => void; topics: string[] }) {
+  const scoredAttempts = attempts.filter((attempt) => attempt.markingStatus !== "pending");
+  const chartAttempts = scoredAttempts;
+  const average = scoredAttempts.length
+    ? Math.round(scoredAttempts.reduce((sum, attempt) => sum + scorePercent(attempt), 0) / scoredAttempts.length)
     : 0;
-  const best = attempts.length ? Math.max(...attempts.map(scorePercent)) : 0;
-  const topics = TOPICS.map((topic) => {
-    const scored = attempts.flatMap((attempt) =>
-      attempt.answers
-        .filter((answer) => questions.find((question) => question.id === answer.questionId)?.topic === topic)
-        .map((answer) => ({
-          correct: questions.find((question) => question.id === answer.questionId)?.correctIndex === answer.selectedIndex,
-        })),
-    );
-    return { topic, correct: scored.filter((answer) => answer.correct).length, total: scored.length };
+  const best = scoredAttempts.length ? Math.max(...scoredAttempts.map(scorePercent)) : 0;
+  const topics = topicNames.map((topic) => {
+    const scored = attempts.flatMap((attempt) => attempt.answers.flatMap((answer) => {
+      const question = questions.find((item) => item.id === answer.questionId);
+      if (question?.topic !== topic) return [];
+      if ((question.type ?? "mcq") === "theory") {
+        return answer.awardedMarks === undefined
+          ? []
+          : [{ earned: answer.awardedMarks, total: question.marks ?? 1 }];
+      }
+      return [{ earned: question.correctIndex === answer.selectedIndex ? 1 : 0, total: 1 }];
+    }));
+    return {
+      topic,
+      correct: scored.reduce((sum, answer) => sum + answer.earned, 0),
+      total: scored.reduce((sum, answer) => sum + answer.total, 0),
+    };
   });
   const practiced = new Set(attempts.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId))).size;
 
@@ -884,10 +1028,10 @@ function ProgressView({ attempts, questions, onPractice }: { attempts: Attempt[]
       </div>
       <div className="progress-columns">
         <section className="panel chart-panel"><div className="panel-heading"><div><p className="eyebrow">YOUR JOURNEY</p><h2>Score per test</h2></div><span className="chart-unit">PERCENT</span></div>
-          {attempts.length ? (
+          {chartAttempts.length ? (
             <div className="score-chart">
-              {[100, 75, 50, 25, 0].map((tick) => <div className="chart-row" key={tick}><span>{tick}%</span><div className="chart-gridline"><div className="bar-track">{attempts.slice(0, 8).reverse().map((attempt, index) => <span className={`score-bar ${scorePercent(attempt) >= 75 ? "bar-high" : scorePercent(attempt) < 50 ? "bar-low" : ""}`} key={attempt.id} style={{ height: `${Math.max(4, scorePercent(attempt))}%` }} title={`Test ${attempts.length - index}: ${scorePercent(attempt)}%`} />)}</div></div></div>)}
-              <div className="chart-axis"><span></span>{attempts.slice(0, 8).reverse().map((_, index) => <span key={index}>T{attempts.length - index}</span>)}</div>
+              {[100, 75, 50, 25, 0].map((tick) => <div className="chart-row" key={tick}><span>{tick}%</span><div className="chart-gridline"><div className="bar-track">{chartAttempts.slice(0, 8).reverse().map((attempt, index) => <span className={`score-bar ${scorePercent(attempt) >= 75 ? "bar-high" : scorePercent(attempt) < 50 ? "bar-low" : ""}`} key={attempt.id} style={{ height: `${Math.max(4, scorePercent(attempt))}%` }} title={`Test ${chartAttempts.length - index}: ${scorePercent(attempt)}%`} />)}</div></div></div>)}
+              <div className="chart-axis"><span></span>{chartAttempts.slice(0, 8).reverse().map((_, index) => <span key={index}>T{chartAttempts.length - index}</span>)}</div>
             </div>
           ) : <EmptyState title="Your first score is waiting" copy="Finish a mock test and your results will show up here." icon={<Target size={20} />} action={onPractice} />}
         </section>
@@ -914,9 +1058,9 @@ function HistoryView({ attempts, onReview }: { attempts: Attempt[]; onReview: (a
         <div className="panel-heading"><div><p className="eyebrow">YOUR SESSIONS</p><h2>Past tests</h2></div><span className="count-label">{attempts.length} {attempts.length === 1 ? "test" : "tests"}</span></div>
         {attempts.length ? <div className="history-list">{attempts.map((attempt) => (
           <article className="history-item" key={attempt.id}>
-            <div className={`history-score ${scorePercent(attempt) >= 75 ? "score-green" : scorePercent(attempt) < 50 ? "score-red" : ""}`}>{scorePercent(attempt)}<small>%</small></div>
-            <div className="history-copy"><strong>{attempt.subject}</strong><span>{displayDate(attempt.createdAt)} · {attempt.score}/{attempt.total} correct · {prettyDuration(attempt.durationSeconds)} taken</span></div>
-            <span className="history-topic">{attempt.total} questions</span>
+            <div className={`history-score ${attempt.markingStatus === "pending" ? "" : scorePercent(attempt) >= 75 ? "score-green" : scorePercent(attempt) < 50 ? "score-red" : ""}`}>{attempt.markingStatus === "pending" ? "…" : <>{scorePercent(attempt)}<small>%</small></>}</div>
+            <div className="history-copy"><strong>{attempt.subject}</strong><span>{displayDate(attempt.createdAt)} · {attempt.markingStatus === "pending" ? "Theory marking pending" : `${attempt.score}/${attempt.total} marks`} · {prettyDuration(attempt.durationSeconds)} taken</span></div>
+            <span className="history-topic">{attempt.answers.length} questions</span>
             <button className="button button-outline button-small" onClick={() => onReview(attempt)} type="button">Review <ArrowRight size={14} /></button>
           </article>
         ))}</div> : <EmptyState title="Your test history will live here" copy="Start your first mock test when you’re ready." icon={<Clock3 size={20} />} />}

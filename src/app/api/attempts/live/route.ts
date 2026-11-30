@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { databaseErrorResponse, getDatabase, initializeDatabase } from "@/lib/mongodb";
-import { SUBJECT } from "@/lib/questions";
+import { SUBJECTS } from "@/lib/questions";
 import { getStudentIdentity } from "@/lib/student-auth";
 import type { Attempt, Question, SiteSettings } from "@/lib/types";
 
@@ -34,12 +34,20 @@ export async function POST(request: Request) {
     const db = await getDatabase();
     await initializeDatabase(db);
     const questionIds = body.questionIds as string[];
-    const questionCount = await db.collection<Question>("questions").countDocuments({
+    const selectedQuestions = await db.collection<Question>("questions")
+      .find({
       id: { $in: questionIds },
       active: true,
-    });
-    if (questionCount !== questionIds.length) {
+      })
+      .project<Question>({ _id: 0 })
+      .toArray();
+    if (selectedQuestions.length !== questionIds.length) {
       return Response.json({ error: "One or more selected questions are no longer available." }, { status: 400 });
+    }
+    const subjects = new Set(selectedQuestions.map((question) => question.subject ?? SUBJECTS.mathematics));
+    const types = new Set(selectedQuestions.map((question) => question.type ?? "mcq"));
+    if (subjects.size !== 1 || types.size !== 1) {
+      return Response.json({ error: "A test can only contain one subject and one section." }, { status: 400 });
     }
     const settings = await db.collection<SiteSettings & { key: string }>("settings").findOne({ key: "site" });
     const now = new Date().toISOString();
@@ -47,8 +55,9 @@ export async function POST(request: Request) {
       id: randomUUID(),
       studentId: student.id,
       studentName: student.name,
-      subject: SUBJECT,
+      subject: [...subjects][0],
       answers: questionIds.map((questionId) => ({ questionId, selectedIndex: null, flagged: false })),
+      questionSnapshots: selectedQuestions,
       score: 0,
       total: questionIds.length,
       warnings: 0,
@@ -60,7 +69,9 @@ export async function POST(request: Request) {
       status: "active",
     };
     await db.collection<Attempt>("attempts").insertOne(attempt);
-    return Response.json({ attempt }, { status: 201 });
+    const studentAttempt = { ...attempt };
+    delete studentAttempt.questionSnapshots;
+    return Response.json({ attempt: studentAttempt }, { status: 201 });
   } catch (error) {
     return databaseErrorResponse(error);
   }
