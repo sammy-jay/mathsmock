@@ -3,6 +3,7 @@ import type { Difficulty, Question, QuestionType } from "@/lib/types";
 export const SUBJECTS = {
   mathematics: "Mathematics — Paper 1",
   physics: "Physics",
+  furtherMathematics: "Further Mathematics",
 } as const;
 
 export const SUBJECT = SUBJECTS.mathematics;
@@ -33,6 +34,20 @@ export const PHYSICS_TOPICS = [
   "Density and Relative Density",
   "Revision",
 ];
+
+export const FURTHER_MATH_TOPICS = [
+  "Algebraic Identities",
+  "Indices and Logarithms",
+  "Sets",
+  "Sequences and Series",
+  "Quadratic Equations",
+];
+
+export function topicsForSubject(subject: string): string[] {
+  if (subject === SUBJECTS.physics) return PHYSICS_TOPICS;
+  if (subject === SUBJECTS.furtherMathematics) return FURTHER_MATH_TOPICS;
+  return TOPICS;
+}
 
 type QuestionInput = {
   id: string;
@@ -85,6 +100,28 @@ function physicsMcq(
   return makeQuestion({
     id,
     subject: SUBJECTS.physics,
+    type: "mcq",
+    topic,
+    difficulty,
+    prompt,
+    options,
+    correctIndex,
+    working,
+  });
+}
+
+function furtherMathMcq(
+  id: string,
+  topic: string,
+  difficulty: Difficulty,
+  prompt: string,
+  options: string[],
+  correctIndex: number,
+  working: string,
+): Question {
+  return makeQuestion({
+    id,
+    subject: SUBJECTS.furtherMathematics,
     type: "mcq",
     topic,
     difficulty,
@@ -198,10 +235,34 @@ const physicsTheoryQuestions = [
   theory("PHY-T010", PHYSICS_TOPICS[9], "average", "A 1.5 kg trolley starts at 2 m/s and accelerates uniformly at 1.6 m/s² for 5 s. Find its final speed, displacement, final momentum, and the resultant force.", 6, "Final speed v=2+1.6×5=10 m/s. Displacement s=2×5+½×1.6×25=30 m. Final momentum=1.5×10=15 kg m/s. Resultant force=ma=2.4 N."),
 ];
 
+const furtherMathematicsQuestions = [
+  furtherMathMcq("FM-001", FURTHER_MATH_TOPICS[0], "simple", "Expand (x + 5)(x − 5).", ["x² − 10x + 25", "x² − 25", "x² + 25", "x² − 5"], 1, "Use the difference of two squares: (x + 5)(x − 5) = x² − 25."),
+  furtherMathMcq("FM-002", FURTHER_MATH_TOPICS[0], "average", "Simplify (3x + 2)² − (3x − 2)².", ["12x", "24x", "18x² + 8", "36x² − 4"], 1, "Using (a+b)² − (a−b)² = 4ab with a=3x and b=2 gives 24x."),
+  furtherMathMcq("FM-003", FURTHER_MATH_TOPICS[0], "challenging", "Factorise completely (4x + 1)² − (2x − 3)².", ["4(x + 2)(3x − 1)", "(2x − 2)(6x + 4)", "(2x + 2)(6x − 4)", "(4x + 1)(2x − 3)"], 0, "Use difference of squares: [(4x+1)−(2x−3)][(4x+1)+(2x−3)] = (2x+4)(6x−2) = 4(x+2)(3x−1)."),
+  furtherMathMcq("FM-004", FURTHER_MATH_TOPICS[0], "challenging", "If x + 1/x = 6, find x² + 1/x².", ["34", "36", "38", "40"], 0, "Square the given expression: x² + 2 + 1/x² = 36, so x² + 1/x² = 34."),
+  furtherMathMcq("FM-005", FURTHER_MATH_TOPICS[1], "simple", "Evaluate (2⁷ × 2³) ÷ 2⁶.", ["2", "8", "16", "32"], 2, "Use index laws: 2⁷ × 2³ ÷ 2⁶ = 2⁽⁷⁺³⁻⁶⁾ = 2⁴ = 16."),
+  furtherMathMcq("FM-006", FURTHER_MATH_TOPICS[1], "average", "Solve log₃(x − 1) = 2.", ["8", "9", "10", "12"], 2, "Convert to exponential form: x − 1 = 3² = 9, so x = 10."),
+  furtherMathMcq("FM-007", FURTHER_MATH_TOPICS[1], "average", "Solve 4ˣ = 8.", ["x = 3/2", "x = 2", "x = 4/3", "x = 1/2"], 0, "Write both sides as powers of 2: 2²ˣ = 2³, hence 2x=3 and x=3/2."),
+  furtherMathMcq("FM-008", FURTHER_MATH_TOPICS[1], "challenging", "If log₂x = 5 and log₂y = 2, evaluate log₂(x²/y³).", ["2", "3", "4", "7"], 2, "Apply logarithm laws: 2log₂x − 3log₂y = 2(5) − 3(2) = 4."),
+  furtherMathMcq("FM-009", FURTHER_MATH_TOPICS[2], "average", "In a class of 48 students, 29 study French, 25 study Spanish and 12 study both. How many study neither language?", ["4", "6", "8", "10"], 1, "The number studying at least one is 29 + 25 − 12 = 42. Neither = 48 − 42 = 6."),
+  furtherMathMcq("FM-010", FURTHER_MATH_TOPICS[2], "average", "In a group of 60 students, 35 study Mathematics, 28 study Physics and 12 study both. How many study neither subject?", ["7", "9", "11", "13"], 1, "The union is 35 + 28 − 12 = 51. Therefore 60 − 51 = 9 study neither."),
+  furtherMathMcq("FM-011", FURTHER_MATH_TOPICS[2], "challenging", "Of 100 students, 55 study Art, 48 study Biology and 42 study Chemistry. The pairwise intersections are 22, 18 and 16, and 10 study all three. How many study none of these subjects?", ["0", "1", "3", "9"], 1, "By inclusion-exclusion, the union is 55+48+42−22−18−16+10=99. Thus 100−99=1 studies none."),
+  furtherMathMcq("FM-012", FURTHER_MATH_TOPICS[2], "challenging", "A universal set has 80 elements. Sets A and B have 45 and 38 elements respectively, and their intersection has 17 elements. Find n(A′ ∩ B).", ["17", "21", "28", "38"], 1, "A′ ∩ B contains elements in B but not A: n(B)−n(A∩B)=38−17=21."),
+  furtherMathMcq("FM-013", FURTHER_MATH_TOPICS[3], "average", "An arithmetic sequence has 7th term 23 and 12th term 43. Find its first term.", ["−1", "3", "7", "−5"], 0, "Five steps increase the term by 20, so d=4. The first term is 23−6(4)=−1."),
+  furtherMathMcq("FM-014", FURTHER_MATH_TOPICS[3], "average", "A geometric sequence begins 3, 6, 12, … . Find its 8th term.", ["192", "288", "384", "768"], 2, "The common ratio is 2. The 8th term is 3×2⁷ = 384."),
+  furtherMathMcq("FM-015", FURTHER_MATH_TOPICS[3], "challenging", "An arithmetic series has first term 5 and common difference 3. How many terms have a sum of 185?", ["8", "9", "10", "11"], 2, "Sₙ=n/2[10+3(n−1)]=n(3n+7)/2. Setting this to 185 gives 3n²+7n−370=0; the positive solution is n=10."),
+  furtherMathMcq("FM-016", FURTHER_MATH_TOPICS[3], "challenging", "A sequence begins 2, 7, 16, 29, … . What is its 10th term?", ["171", "181", "191", "201"], 2, "The first differences are 5, 9, 13, … (common difference 4), so the nth term is 2n²−n+1. At n=10 this is 191."),
+  furtherMathMcq("FM-017", FURTHER_MATH_TOPICS[4], "average", "Solve x² − 7x + 12 = 0.", ["x=2 or 6", "x=3 or 4", "x=−3 or −4", "x=1 or 12"], 1, "Factorise: (x−3)(x−4)=0, so x=3 or x=4."),
+  furtherMathMcq("FM-018", FURTHER_MATH_TOPICS[4], "average", "Solve x² − 4x − 1 = 0.", ["x=2±√5", "x=−2±√5", "x=4±√3", "x=2±√3"], 0, "The quadratic formula gives x=[4±√(16+4)]/2 = 2±√5."),
+  furtherMathMcq("FM-019", FURTHER_MATH_TOPICS[4], "challenging", "A rectangle has length (x+4) cm and width (x−1) cm. Its area is 36 cm². Find its length.", ["7 cm", "8 cm", "9 cm", "10 cm"], 2, "x>1 and (x+4)(x−1)=36, so x²+3x−40=0=(x+8)(x−5). The valid x is 5, giving length 9 cm."),
+  furtherMathMcq("FM-020", FURTHER_MATH_TOPICS[4], "challenging", "The roots of 2x² − 7x + 3 = 0 are α and β. Find α² + β².", ["25/4", "29/4", "37/4", "49/4"], 2, "α+β=7/2 and αβ=3/2. Thus α²+β²=(α+β)²−2αβ=49/4−3=37/4."),
+];
+
 export const seedQuestions: Question[] = [
   ...mathematicsQuestions,
   ...physicsMcqQuestions,
   ...physicsTheoryQuestions,
+  ...furtherMathematicsQuestions,
 ];
 
 export const MATH_TOPICS = TOPICS;

@@ -26,7 +26,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-import { PHYSICS_TOPICS, SUBJECTS, TOPICS } from "@/lib/questions";
+import { FURTHER_MATH_TOPICS, PHYSICS_TOPICS, SUBJECTS, TOPICS } from "@/lib/questions";
 import type { Attempt, Question, QuestionType, SiteSettings, StudentSummary, TeacherMessage } from "@/lib/types";
 
 type AdminTab = "Live" | "Students" | "Attempts" | "Question bank" | "Messages" | "Settings";
@@ -315,7 +315,7 @@ function QuestionBankView({ data, onAdd, onToggle, saving }: { data: DashboardDa
     <>
       <AdminPageIntro eyebrow="BUILD YOUR PAPER" title="Question bank" copy="Manage the Maths MCQs and Physics MCQ/theory questions students see in practice." action={<button className="button button-primary" onClick={onAdd} type="button">Add question <ArrowRight size={15} /></button>} />
       <section className="admin-panel question-bank-panel"><div className="admin-panel-heading"><div><p className="eyebrow">{data.questions.filter((question) => question.active).length} ACTIVE QUESTIONS</p><h2>{data.questions.length} questions in the bank</h2></div><div className="question-filters">
-        <select className="admin-select" aria-label="Filter by subject" onChange={(event) => setSubject(event.target.value)} value={subject}><option>All subjects</option><option>{SUBJECTS.mathematics}</option><option>{SUBJECTS.physics}</option></select>
+        <select className="admin-select" aria-label="Filter by subject" onChange={(event) => setSubject(event.target.value)} value={subject}><option>All subjects</option>{Object.values(SUBJECTS).map((item) => <option key={item}>{item}</option>)}</select>
         <select className="admin-select" aria-label="Filter by section" onChange={(event) => setType(event.target.value)} value={type}><option>All sections</option><option value="mcq">MCQ</option><option value="theory">Theory</option></select>
         <select className="admin-select" aria-label="Filter by topic" onChange={(event) => setTopic(event.target.value)} value={topic}><option>All topics</option>{[...new Set(data.questions.map((question) => question.topic))].map((item) => <option key={item}>{item}</option>)}</select>
       </div></div>
@@ -487,11 +487,19 @@ function QuestionForm({ onClose, onCreated, setError }: { onClose: () => void; o
   const [type, setType] = useState<QuestionType>("mcq");
   const [difficulty, setDifficulty] = useState("average");
   const [topic, setTopic] = useState(TOPICS[0]);
-  const topicOptions = subject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS;
+  const topicOptions = subject === SUBJECTS.physics
+    ? PHYSICS_TOPICS
+    : subject === SUBJECTS.furtherMathematics
+      ? FURTHER_MATH_TOPICS
+      : TOPICS;
   const changeSubject = (value: string) => {
     setSubject(value);
     setType("mcq");
-    setTopic(value === SUBJECTS.physics ? PHYSICS_TOPICS[0] : TOPICS[0]);
+    setTopic(value === SUBJECTS.physics
+      ? PHYSICS_TOPICS[0]
+      : value === SUBJECTS.furtherMathematics
+        ? FURTHER_MATH_TOPICS[0]
+        : TOPICS[0]);
   };
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -529,7 +537,7 @@ function QuestionForm({ onClose, onCreated, setError }: { onClose: () => void; o
       <section aria-labelledby="question-form-title" aria-modal="true" className="question-form-modal" role="dialog">
         <header className="modal-header"><div><p className="eyebrow">QUESTION BANK</p><h2 id="question-form-title">Add a question</h2></div><button aria-label="Close form" className="admin-icon-button" onClick={onClose} type="button"><X size={18} /></button></header>
         <form className="question-create-form" onSubmit={submit}>
-          <label htmlFor="question-subject">Subject</label><select id="question-subject" onChange={(event) => changeSubject(event.target.value)} value={subject}><option>{SUBJECTS.mathematics}</option><option>{SUBJECTS.physics}</option></select>
+          <label htmlFor="question-subject">Subject</label><select id="question-subject" onChange={(event) => changeSubject(event.target.value)} value={subject}>{Object.values(SUBJECTS).map((item) => <option key={item}>{item}</option>)}</select>
           <label htmlFor="question-type">Section</label><select id="question-type" onChange={(event) => setType(event.target.value as QuestionType)} value={type}><option value="mcq">MCQ</option><option disabled={subject !== SUBJECTS.physics} value="theory">Theory</option></select>
           <label htmlFor="question-difficulty">Difficulty</label><select id="question-difficulty" onChange={(event) => setDifficulty(event.target.value)} value={difficulty}><option value="simple">Simple</option><option value="average">Average</option><option value="challenging">Challenging</option></select>
           <label htmlFor="question-topic">Topic</label><select id="question-topic" onChange={(event) => setTopic(event.target.value)} value={topic}>{topicOptions.map((item) => <option key={item}>{item}</option>)}</select>

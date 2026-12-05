@@ -1,6 +1,6 @@
 # MathsMock
 
-A Year 10 Mathematics and Physics practice app with an open student home page and a protected teacher dashboard.
+A Year 10 Mathematics, Physics, and Further Mathematics practice app with an open student home page and a protected teacher dashboard.
 
 ## Setup
 
@@ -14,7 +14,7 @@ The app connects to the database named by `MONGODB_DB` (defaults to `mathsmock`)
 ## Access
 
 - `/` is the student page. Students enter a name only; the app creates a secure, HTTP-only browser session behind the scenes.
-- Students can practise the Year 10 Maths MCQ bank or choose Physics MCQ and Theory sections. Theory answers are submitted for teacher marking; marks and feedback are returned to the student's history.
+- Students can practise Mathematics or Further Mathematics MCQs, or choose Physics MCQ and Theory sections. Further Mathematics follows the supplied scheme: Algebraic Identities; Indices and Logarithms; Sets; Sequences and Series; and Quadratic Equations. Theory answers are submitted for teacher marking; marks and feedback are returned to the student's history.
 - `/admin/login` is the teacher sign-in. Credentials are read from the environment, and `/admin` requires a signed session cookie.
 
 If `MONGODB_URI` is not set, the practice flow can be previewed in the browser, but attempts and messages cannot sync to the teacher dashboard. The interface displays this limitation rather than reporting unsaved data as delivered.

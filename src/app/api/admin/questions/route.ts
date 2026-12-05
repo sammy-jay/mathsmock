@@ -18,8 +18,8 @@ type QuestionInput = {
 };
 
 function validateQuestion(input: QuestionInput, type: QuestionType): string | null {
-  if (input.subject !== SUBJECTS.mathematics && input.subject !== SUBJECTS.physics) {
-    return "Choose Mathematics or Physics.";
+  if (!Object.values(SUBJECTS).includes(input.subject as (typeof SUBJECTS)[keyof typeof SUBJECTS])) {
+    return "Choose Mathematics, Physics, or Further Mathematics.";
   }
   if (!["simple", "average", "challenging"].includes(String(input.difficulty))) {
     return "Choose a question difficulty.";

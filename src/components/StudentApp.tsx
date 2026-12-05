@@ -25,7 +25,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
-import { PHYSICS_TOPICS, seedQuestions, SUBJECTS, TOPICS } from "@/lib/questions";
+import { seedQuestions, SUBJECTS, topicsForSubject } from "@/lib/questions";
 import type { Attempt, AttemptAnswer, Question, QuestionType, SiteSettings, TeacherMessage } from "@/lib/types";
 
 const STUDENT_KEY = "mathsmock.student";
@@ -105,7 +105,7 @@ export default function StudentApp() {
   );
   const [settings, setSettings] = useState(defaultSettings);
   const [notice, setNotice] = useState("");
-  const [selectedTopics, setSelectedTopics] = useState<string[]>(TOPICS);
+  const [selectedTopics, setSelectedTopics] = useState<string[]>(topicsForSubject(SUBJECTS.mathematics));
   const [selectedSubject, setSelectedSubject] = useState<string>(SUBJECTS.mathematics);
   const [selectedType, setSelectedType] = useState<QuestionType>("mcq");
   const [questionCount, setQuestionCount] = useState(10);
@@ -190,7 +190,15 @@ export default function StudentApp() {
     [attempts],
   );
   const mistakeQuestionIds = useMemo(() => {
-    const mostRecent = attempts.find((attempt) => attempt.status === "completed");
+    const mostRecent = attempts.find((attempt) =>
+      attempt.status === "completed" &&
+      attempt.subject === selectedSubject &&
+      attempt.answers.some((answer) => {
+        const question = attempt.questionSnapshots?.find((item) => item.id === answer.questionId) ??
+          questions.find((item) => item.id === answer.questionId);
+        return (question?.type ?? "mcq") === selectedType;
+      }),
+    );
     if (!mostRecent) return new Set<string>();
     const questionById = new Map(questions.map((question) => [question.id, question]));
     return new Set(
@@ -206,14 +214,21 @@ export default function StudentApp() {
         })
         .map((answer) => answer.questionId),
     );
-  }, [attempts, questions]);
+  }, [attempts, questions, selectedSubject, selectedType]);
   const currentQuestion = testQuestions[questionIndex];
   const answeredCount = testQuestions.filter((question) =>
     (question.type ?? "mcq") === "theory"
       ? Boolean(writtenAnswers[question.id]?.trim())
       : answers[question.id] !== null && answers[question.id] !== undefined,
   ).length;
-  const subjectAttempts = attempts.filter((attempt) => attempt.subject === selectedSubject);
+  const subjectAttempts = attempts.filter((attempt) =>
+    attempt.subject === selectedSubject &&
+    attempt.answers.some((answer) => {
+      const question = attempt.questionSnapshots?.find((item) => item.id === answer.questionId) ??
+        questions.find((item) => item.id === answer.questionId);
+      return (question?.type ?? "mcq") === selectedType;
+    }),
+  );
   const unreadCount = messages.filter((message) => message.sender === "teacher" && !message.read).length;
 
   const recordWarning = useCallback(
@@ -556,7 +571,7 @@ export default function StudentApp() {
         <section className="welcome-card">
           <div className="eyebrow"><Sparkles size={14} /> YOUR PRACTICE SPACE</div>
           <h1>Ready to make<br />learning <em>make sense?</em></h1>
-          <p>Choose Maths or Physics, work through a practice test, and build confidence one question at a time.</p>
+          <p>Choose Mathematics, Physics, or Further Mathematics, work through a practice test, and build confidence one question at a time.</p>
           <form onSubmit={registerStudent} className="name-form">
             <label htmlFor="student-name">What should we call you?</label>
             <input
@@ -808,7 +823,7 @@ export default function StudentApp() {
           {notice && <div className="notice-banner" role="status"><Bell size={15} /><span>{notice}</span><button aria-label="Dismiss" onClick={() => setNotice("")} type="button"><X size={15} /></button></div>}
           {tab === "Practice" && (
             <PracticeView
-              attempts={attempts}
+              attempts={subjectAttempts}
               mix={mix}
               onCount={setQuestionCount}
               onMix={setMix}
@@ -822,16 +837,16 @@ export default function StudentApp() {
               onSubject={(subject) => {
                 setSelectedSubject(subject);
                 setSelectedType("mcq");
-                setSelectedTopics(subject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS);
+                setSelectedTopics(topicsForSubject(subject));
               }}
               onType={(type) => {
                 setSelectedType(type);
-                setSelectedTopics(selectedSubject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS);
+                setSelectedTopics(topicsForSubject(selectedSubject));
               }}
               studentName={studentName}
             />
           )}
-          {tab === "Progress" && <ProgressView attempts={subjectAttempts} questions={questions} onPractice={() => setTab("Practice")} topics={selectedSubject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS} />}
+          {tab === "Progress" && <ProgressView attempts={subjectAttempts} questions={questions} onPractice={() => setTab("Practice")} topics={topicsForSubject(selectedSubject)} />}
           {tab === "History" && <HistoryView attempts={attempts} onReview={setResult} />}
           {tab === "Inbox" && (
             <InboxView
@@ -844,7 +859,7 @@ export default function StudentApp() {
           )}
         </main>
       </div>
-      <footer className="app-footer"><span>MATHEMATICS · PHYSICS</span><span>YOU’RE DOING BETTER THAN YOU THINK <span className="footer-spark">✳</span></span></footer>
+      <footer className="app-footer"><span>MATHEMATICS · PHYSICS · FURTHER MATHEMATICS</span><span>YOU’RE DOING BETTER THAN YOU THINK <span className="footer-spark">✳</span></span></footer>
     </div>
   );
 }
@@ -866,18 +881,18 @@ function PracticeView(props: {
   studentName: string;
 }) {
   const { attempts, mix, onCount, onMix, onStart, onTopics, questionCount, questions, selectedTopics, selectedSubject, selectedType, onSubject, onType, studentName } = props;
-  const topicList = selectedSubject === SUBJECTS.physics ? PHYSICS_TOPICS : TOPICS;
-  const activeCount = questions.filter((question) =>
-    question.active &&
+  const topicList = topicsForSubject(selectedSubject);
+  const sectionQuestions = questions.filter((question) =>
     (question.subject ?? SUBJECTS.mathematics) === selectedSubject &&
-    (question.type ?? "mcq") === selectedType,
-  ).length;
-  const selectableCount = questions.filter((question) =>
-    question.active &&
-    (question.subject ?? SUBJECTS.mathematics) === selectedSubject &&
-    (question.type ?? "mcq") === selectedType &&
-    selectedTopics.includes(question.topic),
-  ).length;
+    (question.type ?? "mcq") === selectedType
+  );
+  const activeCount = sectionQuestions.filter((question) => question.active).length;
+  const selectableCount = sectionQuestions.filter((question) => question.active && selectedTopics.includes(question.topic)).length;
+  const sectionQuestionIds = new Set(sectionQuestions.map((question) => question.id));
+  const practicedCount = new Set(
+    attempts.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId))
+      .filter((questionId) => sectionQuestionIds.has(questionId)),
+  ).size;
   const countLimit = Math.max(1, Math.min(20, selectableCount));
   const displayedCount = Math.min(questionCount, countLimit);
   const scoredAttempts = attempts.filter((attempt) => attempt.markingStatus !== "pending");
@@ -904,7 +919,13 @@ function PracticeView(props: {
     <>
       <section className="page-intro">
         <div><p className="eyebrow">YOUR STUDY DESK</p><h1>{greeting}, {studentName.split(" ")[0]}<span className="heading-period">.</span></h1>
-          <p>{selectedSubject === SUBJECTS.physics ? "Year 10 Physics practice, based on your weekly syllabus." : "Year 10 Mathematics Paper 1 practice — harder questions styled on WAEC/NECO objectives and Cambridge IGCSE Paper 1."}</p></div>
+          <p>
+            {selectedSubject === SUBJECTS.physics
+              ? "Year 10 Physics practice, based on your weekly syllabus."
+              : selectedSubject === SUBJECTS.furtherMathematics
+                ? "Further Mathematics practice across identities, indices and logarithms, sets, sequences and series, and quadratic equations."
+                : "Year 10 Mathematics Paper 1 practice — harder questions styled on WAEC/NECO objectives and Cambridge IGCSE Paper 1."}
+          </p></div>
         <div className="intro-doodle" aria-hidden="true">x²<br /><span>∑</span></div>
       </section>
       <div className="practice-grid">
@@ -916,7 +937,7 @@ function PracticeView(props: {
           <div className="field-block">
             <label>Subject</label>
             <div className="topic-pills">
-              {[SUBJECTS.mathematics, SUBJECTS.physics].map((subject) => (
+              {Object.values(SUBJECTS).map((subject) => (
                 <button className={`topic-pill ${selectedSubject === subject ? "topic-selected" : ""}`} key={subject} onClick={() => onSubject(subject)} type="button">{subject}</button>
               ))}
             </div>
@@ -979,8 +1000,8 @@ function PracticeView(props: {
           <section className="snapshot-card">
             <div className="snapshot-head"><div><p className="eyebrow">A LITTLE PROGRESS</p><h3>Your snapshot</h3></div><span className="snapshot-icon"><Target size={18} /></span></div>
             <div className="snapshot-stats"><div><span>Tests taken</span><strong>{attempts.length}</strong></div><div><span>Average</span><strong>{average}%</strong></div></div>
-            <div className="snapshot-progress"><span style={{ width: `${Math.min(100, (new Set(attempts.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId))).size / Math.max(questions.length, 1)) * 100)}%` }} /></div>
-            <p>You’ve practised {new Set(attempts.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId))).size} of {questions.length} questions in this subject.</p>
+            <div className="snapshot-progress"><span style={{ width: `${Math.min(100, (practicedCount / Math.max(sectionQuestions.length, 1)) * 100)}%` }} /></div>
+            <p>You’ve practised {practicedCount} of {sectionQuestions.length} questions in this subject and section.</p>
             {latest && <button className="text-button" type="button">Last score: {latest.markingStatus === "pending" ? "Marking pending" : `${scorePercent(latest)}%`}</button>}
           </section>
         </aside>
