@@ -1,8 +1,85 @@
 export type QuestionType = "mcq" | "theory";
 export type Difficulty = "simple" | "average" | "challenging";
 
+/* Accounts */
+
+export type OrganizationKind = "school" | "centre" | "family";
+
+/** One customer: a school, a tutorial centre or a family. Nothing is shared between them. */
+export type Organization = {
+  id: string;
+  name: string;
+  kind: OrganizationKind;
+  /** Starts every student ID in this organization, so it is unique. */
+  code: string;
+  status: "active" | "suspended";
+  studentLimit: number;
+  nextStudentNumber: number;
+  /** Built-in questions this organization keeps out of its practice exams. */
+  hiddenQuestionIds: string[];
+  settings: SiteSettings;
+  createdAt: string;
+};
+
+export type StaffRole = "owner" | "teacher";
+
+export type Staff = {
+  id: string;
+  orgId: string;
+  name: string;
+  email: string;
+  role: StaffRole;
+  status: "invited" | "active" | "removed";
+  passwordHash?: string;
+  createdAt: string;
+  lastSeenAt?: string;
+};
+export type StaffSummary = Omit<Staff, "passwordHash" | "orgId">;
+
+export type ClassGroup = {
+  id: string;
+  orgId: string;
+  name: string;
+  teacherIds: string[];
+  createdAt: string;
+};
+
+export type Student = {
+  id: string;
+  orgId: string;
+  name: string;
+  /** What the student types to sign in, such as KTR7-0012. */
+  loginId: string;
+  /** Absent until a PIN has been issued. */
+  pinHash?: string;
+  classIds: string[];
+  status: "active" | "removed";
+  createdAt: string;
+  lastSeenAt?: string;
+};
+export type StudentSummary = Omit<Student, "pinHash" | "orgId"> & { hasPin: boolean };
+export type Credential = { studentId: string; name: string; loginId: string; pin: string };
+
+export type AccessRequest = {
+  id: string;
+  organization: string;
+  kind: OrganizationKind;
+  name: string;
+  email: string;
+  phone: string;
+  students: number;
+  note: string;
+  status: "new" | "approved" | "dismissed";
+  createdAt: string;
+};
+
+/* Questions and exams */
+
 export type Question = {
   id: string;
+  /** Absent on built-in questions, which every organization can use. */
+  orgId?: string;
+  createdBy?: string;
   subject?: string;
   type?: QuestionType;
   topic: string;
@@ -12,6 +89,7 @@ export type Question = {
   correctIndex?: number;
   working: string;
   marks?: number;
+  /** Whether students can meet this question in practice. Set exams can always use it. */
   active: boolean;
 };
 
@@ -20,22 +98,87 @@ export type QuestionSnapshot = Pick<
   "id" | "subject" | "type" | "topic" | "difficulty" | "prompt" | "options" | "correctIndex" | "working" | "marks"
 >;
 
+export type ExamRules = {
+  warningLimit: number;
+  autoSubmitOnWarnings: boolean;
+  fullscreenRequired: boolean;
+};
+
+export type SiteSettings = ExamRules & {
+  secondsPerQuestion: number;
+  shuffleOptions: boolean;
+  showSolutions: boolean;
+  /** Whether students may set themselves practice exams. */
+  practiceEnabled: boolean;
+};
+
+/** An exam a teacher sets for one or more classes. */
+export type Exam = ExamRules & {
+  id: string;
+  orgId: string;
+  createdBy: string;
+  title: string;
+  subject: string;
+  instructions: string;
+  questionIds: string[];
+  classIds: string[];
+  durationMinutes: number;
+  opensAt: string;
+  closesAt: string;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  /** When students get their score. */
+  release: "submitted" | "closed";
+  showSolutions: boolean;
+  status: "draft" | "published";
+  createdAt: string;
+};
+export type ExamInput = Omit<Exam, "id" | "orgId" | "createdBy" | "createdAt">;
+export type ExamSummary = Exam & { sat: number };
+
+export type StudentExam = Pick<
+  Exam,
+  "id" | "title" | "subject" | "instructions" | "durationMinutes" | "opensAt" | "closesAt" | "release" | "showSolutions"
+> & ExamRules & {
+  teacher: string;
+  questionCount: number;
+  /** The student's own sitting, once they have started. */
+  attemptId?: string;
+  state: "upcoming" | "open" | "started" | "finished" | "missed";
+};
+
 export type AttemptAnswer = {
   questionId: string;
   selectedIndex: number | null;
   response?: string;
   awardedMarks?: number;
   feedback?: string;
+  /** Sent to students in place of the answer key when solutions are switched off. */
+  correct?: boolean;
   flagged: boolean;
 };
 
+export type TopicMark = { topic: string; earned: number; total: number };
+
 export type Attempt = {
   id: string;
+  orgId?: string;
   studentId?: string;
   studentName: string;
+  /** Set for a teacher's exam, absent for practice. */
+  examId?: string;
+  teacherId?: string;
+  title?: string;
+  /** "exam:student". Unique, so that nobody can sit the same exam twice. */
+  sitting?: string;
+  /** Cancelled so that the student could sit the exam again. */
+  voided?: boolean;
   subject: string;
   answers: AttemptAnswer[];
   questionSnapshots?: QuestionSnapshot[];
+  topicMarks?: TopicMark[];
+  /** For each question, the option index shown at each position. */
+  optionOrders?: Record<string, number[]>;
   score: number;
   total: number;
   warnings: number;
@@ -44,40 +187,95 @@ export type Attempt = {
   status: "active" | "completed";
   markingStatus?: "pending" | "marked";
   startedAt?: string;
+  endsAt?: string;
+  submittedAt?: string;
+  /** Seconds after the deadline that the exam arrived. */
+  lateSeconds?: number;
+  /** A teacher handed in the saved answers because the student never did. */
+  collected?: boolean;
+  /** Times the student closed the exam and opened it again. */
+  reopened?: number;
   lastActivityAt?: string;
   currentQuestion?: number;
+  /** Sent to students while the teacher is still holding the score back. */
+  heldUntil?: string;
 };
-
-export type SiteSettings = {
-  secondsPerQuestion: number;
-  warningLimit: number;
-  autoSubmitOnWarnings: boolean;
-  fullscreenRequired: boolean;
-  shuffleOptions: boolean;
-  showSolutions: boolean;
-};
+/** What dashboards list. The questions and answers are fetched when an attempt is opened. */
+export type AttemptSummary = Omit<Attempt, "answers" | "questionSnapshots" | "optionOrders"> & { answers?: undefined; questionSnapshots?: undefined };
 
 export type TeacherMessage = {
   id: string;
+  orgId: string;
   studentId: string;
   studentName: string;
+  staffId: string;
+  staffName: string;
   message: string;
   sender: "student" | "teacher";
   createdAt: string;
   read: boolean;
 };
 
-export type StudentIdentity = {
-  id: string;
-  name: string;
+export type Contact = { id: string; name: string };
+
+/* What the server sends to each screen */
+
+export type LiveAttempt = Pick<
+  Attempt,
+  "id" | "studentId" | "studentName" | "examId" | "title" | "subject" | "createdAt" | "startedAt" | "endsAt" | "durationSeconds" | "warnings" | "reopened" | "currentQuestion" | "lastActivityAt"
+> & { answered: boolean[] };
+
+export type DashboardData = {
+  me: Pick<Staff, "id" | "name" | "email" | "role">;
+  organization: Pick<Organization, "id" | "name" | "kind" | "studentLimit" | "settings"> & { activeStudents: number };
+  /** The whole team for an owner, only themselves for a teacher. */
+  staff: StaffSummary[];
+  classes: ClassGroup[];
+  students: StudentSummary[];
+  exams: ExamSummary[];
+  attempts: AttemptSummary[];
+  questions: Question[];
+  messages: TeacherMessage[];
 };
 
-export type StudentSummary = StudentIdentity & {
-  lastSeenAt: string;
+export type StudentData = {
+  student: { id: string; name: string; loginId: string };
+  organization: Pick<Organization, "name" | "kind" | "settings">;
+  classes: string[];
+  exams: StudentExam[];
+  attempts: Attempt[];
+  /** A practice exam that still has time on the clock. */
+  unfinished: { id: string; subject: string; endsAt: string } | null;
+  contacts: Contact[];
+  messages: TeacherMessage[];
 };
 
-export type StudentSessionDocument = StudentIdentity & {
-  tokenHash: string;
-  createdAt: string;
-  lastSeenAt: string;
+/** Everything the exam room needs to start, or to carry on after a refresh. */
+export type Sitting = {
+  attemptId: string;
+  examId?: string;
+  title: string;
+  subject: string;
+  questions: QuestionSnapshot[];
+  /** For each question, the original option index shown at each position. */
+  orders: Record<string, number[]>;
+  answers: AttemptAnswer[];
+  currentQuestion: number;
+  warnings: number;
+  /** Sent as a length of time, because the clock on a student's device may be wrong. */
+  secondsLeft: number;
+  rules: ExamRules;
+};
+
+export type OrganizationSummary = Pick<Organization, "id" | "name" | "kind" | "code" | "status" | "studentLimit" | "createdAt"> & {
+  students: number;
+  teachers: number;
+  exams: number;
+  owners: Pick<Staff, "id" | "name" | "email" | "status">[];
+};
+export type PlatformData = {
+  organizations: OrganizationSummary[];
+  requests: AccessRequest[];
+  /** Records from before organizations existed, which nobody can see until they are moved into one. */
+  earlier: { attempts: number; questions: number; students: number };
 };

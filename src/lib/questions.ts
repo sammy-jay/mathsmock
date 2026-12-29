@@ -1,53 +1,7 @@
+import { FURTHER_MATH_TOPICS, PHYSICS_TOPICS, SUBJECTS } from "@/lib/subjects";
 import type { Difficulty, Question, QuestionType } from "@/lib/types";
 
-export const SUBJECTS = {
-  mathematics: "Mathematics — Paper 1",
-  physics: "Physics",
-  furtherMathematics: "Further Mathematics",
-} as const;
-
-export const SUBJECT = SUBJECTS.mathematics;
-
-export const TOPICS = [
-  "Indices",
-  "Logarithms",
-  "Fractions & Decimals",
-  "Number Bases",
-  "Percentages",
-  "Ratio & Proportion",
-  "Modular Arithmetic",
-  "Compound Interest",
-  "Investment",
-  "Sets",
-  "Types of Numbers",
-];
-
-export const PHYSICS_TOPICS = [
-  "Introduction to Physical Quantities",
-  "Scalars and Vectors",
-  "Measurement of Physical Quantities",
-  "Dimensional Analysis",
-  "Motion and Types of Motion",
-  "Uniformly Accelerated Motion and Equations of Motion",
-  "Motion Graphs",
-  "Friction and Viscosity",
-  "Density and Relative Density",
-  "Revision",
-];
-
-export const FURTHER_MATH_TOPICS = [
-  "Algebraic Identities",
-  "Indices and Logarithms",
-  "Sets",
-  "Sequences and Series",
-  "Quadratic Equations",
-];
-
-export function topicsForSubject(subject: string): string[] {
-  if (subject === SUBJECTS.physics) return PHYSICS_TOPICS;
-  if (subject === SUBJECTS.furtherMathematics) return FURTHER_MATH_TOPICS;
-  return TOPICS;
-}
+const SUBJECT = SUBJECTS.mathematics;
 
 type QuestionInput = {
   id: string;
@@ -264,5 +218,3 @@ export const seedQuestions: Question[] = [
   ...physicsTheoryQuestions,
   ...furtherMathematicsQuestions,
 ];
-
-export const MATH_TOPICS = TOPICS;

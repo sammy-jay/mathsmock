@@ -1,18 +1,7 @@
 import { MongoClient, type Db } from "mongodb";
 
-import { seedQuestions } from "@/lib/questions";
-import type { SiteSettings } from "@/lib/types";
-
-const defaultSettings: SiteSettings = {
-  secondsPerQuestion: 72,
-  warningLimit: 3,
-  autoSubmitOnWarnings: true,
-  fullscreenRequired: true,
-  shuffleOptions: true,
-  showSolutions: true,
-};
-
 let clientPromise: Promise<MongoClient> | undefined;
+let initialization: Promise<void> | undefined;
 
 export async function getDatabase(): Promise<Db> {
   const uri = process.env.MONGODB_URI;
@@ -31,28 +20,38 @@ export async function getDatabase(): Promise<Db> {
   return client.db(process.env.MONGODB_DB || "mathsmock");
 }
 
-export async function initializeDatabase(db: Db): Promise<void> {
-  const questions = db.collection("questions");
-  await questions.createIndex({ id: 1 }, { unique: true });
-  await Promise.all(
-    seedQuestions.map(({ active, ...question }) =>
-      questions.updateOne(
-        { id: question.id },
-        { $set: question, $setOnInsert: { active } },
-        { upsert: true },
-      ),
-    ),
-  );
-  await db.collection("settings").updateOne(
-    { key: "site" },
-    { $setOnInsert: { key: "site", ...defaultSettings } },
-    { upsert: true },
-  );
-  await db.collection("attempts").createIndex({ studentName: 1, createdAt: -1 });
-  await db.collection("attempts").createIndex({ studentId: 1, createdAt: -1 });
-  await db.collection("messages").createIndex({ studentId: 1, createdAt: 1 });
-  await db.collection("studentSessions").createIndex({ id: 1 }, { unique: true });
-  await db.collection("studentSessions").createIndex({ tokenHash: 1 }, { unique: true });
+/** Creates the indexes once per server process. */
+export function initializeDatabase(db: Db): Promise<void> {
+  initialization ??= createIndexes(db).catch((error: unknown) => {
+    initialization = undefined;
+    throw error;
+  });
+  return initialization;
+}
+
+async function createIndexes(db: Db): Promise<void> {
+  const unique = { unique: true };
+  await Promise.all([
+    db.collection("questions").createIndexes([{ key: { id: 1 }, ...unique }, { key: { orgId: 1 } }]),
+    db.collection("organizations").createIndexes([{ key: { id: 1 }, ...unique }, { key: { code: 1 }, ...unique }]),
+    db.collection("staff").createIndexes([{ key: { id: 1 }, ...unique }, { key: { email: 1 }, ...unique }, { key: { orgId: 1 } }]),
+    db.collection("classes").createIndexes([{ key: { id: 1 }, ...unique }, { key: { orgId: 1 } }]),
+    db.collection("students").createIndexes([{ key: { id: 1 }, ...unique }, { key: { loginId: 1 }, ...unique }, { key: { orgId: 1, classIds: 1 } }]),
+    db.collection("exams").createIndexes([{ key: { id: 1 }, ...unique }, { key: { orgId: 1, classIds: 1 } }]),
+    db.collection("attempts").createIndexes([
+      { key: { id: 1 } },
+      { key: { orgId: 1, createdAt: -1 } },
+      { key: { studentId: 1, createdAt: -1 } },
+      { key: { examId: 1 } },
+      { key: { sitting: 1 }, unique: true, partialFilterExpression: { sitting: { $exists: true } } },
+    ]),
+    db.collection("messages").createIndexes([{ key: { studentId: 1, createdAt: 1 } }, { key: { orgId: 1, staffId: 1 } }]),
+    ...["sessions", "invites", "throttles"].map((name) =>
+      db.collection(name).createIndexes([
+        { key: { [name === "throttles" ? "key" : "tokenHash"]: 1 }, ...unique },
+        { key: { expiresAt: 1 }, expireAfterSeconds: 0 },
+      ])),
+  ]);
 }
 
 export function databaseErrorResponse(error: unknown): Response {
@@ -64,12 +63,10 @@ export function databaseErrorResponse(error: unknown): Response {
   ) {
     throw error;
   }
-  console.error("MongoDB request failed:", error);
+  console.error("Request failed:", error);
   const message =
     error instanceof Error && error.message.startsWith("MongoDB is not configured")
       ? error.message
-      : "MongoDB request failed. Check the server logs and database configuration.";
+      : "Something went wrong on our side. Try again in a moment.";
   return Response.json({ error: message }, { status: 503 });
 }
-
-export const initialSiteSettings = defaultSettings;
