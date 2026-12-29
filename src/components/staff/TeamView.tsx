@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import type { Save } from "@/components/staff/shared";
 import ShareLink, { joinUrl } from "@/components/ShareLink";
-import { Dialog } from "@/components/ui";
+import { Dialog, Person } from "@/components/ui";
 import { formatDate } from "@/lib/exam";
 import { teamLabel } from "@/lib/labels";
 import { messageOf, request } from "@/lib/request";
@@ -14,6 +14,7 @@ type Open = { name: "invite" } | { name: "edit"; id: string } | { name: "link"; 
 export default function TeamView({ data, onSave }: { data: DashboardData; onSave: Save }) {
   const [open, setOpen] = useState<Open>(null);
   const label = teamLabel(data.organization.kind);
+  const toMark = (id: string) => data.attempts.filter((attempt) => attempt.teacherId === id && attempt.markingStatus === "pending").length;
   const editing = open?.name === "edit" ? data.staff.find((person) => person.id === open.id) : undefined;
   return (
     <>
@@ -24,15 +25,18 @@ export default function TeamView({ data, onSave }: { data: DashboardData; onSave
       <section className="panel panel-flush">
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Name</th><th>Access</th><th>Classes</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Name</th><th>Access</th><th>Classes</th><th>Students</th><th>Exams set</th><th>To mark</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {data.staff.map((person) => {
                 const classes = data.classes.filter((item) => item.teacherIds.includes(person.id));
                 return (
                   <tr key={person.id}>
-                    <td><strong>{person.name}{person.id === data.me.id && " (you)"}</strong><br /><span className="hint">{person.email}</span></td>
+                    <td><Person detail={person.email} name={person.id === data.me.id ? `${person.name} (you)` : person.name} /></td>
                     <td data-label="Access">{person.role === "owner" ? "Owner" : "Teacher"}</td>
                     <td data-label="Classes">{classes.length ? classes.map((item) => item.name).join(", ") : <span className="hint">None yet</span>}</td>
+                    <td data-label="Students" className="num">{data.students.filter((student) => student.status === "active" && classes.some((item) => student.classIds.includes(item.id))).length}</td>
+                    <td data-label="Exams set" className="num">{data.exams.filter((exam) => exam.createdBy === person.id && exam.status === "published").length}</td>
+                    <td data-label="To mark">{toMark(person.id) ? <span className="tag tag-building num">{toMark(person.id)}</span> : <span className="hint">None</span>}</td>
                     <td data-label="Status">{person.status === "invited"
                       ? <span className="tag tag-building">Hasn’t signed in yet</span>
                       : <span className="hint">{person.lastSeenAt ? `Signed in ${formatDate(person.lastSeenAt)}` : "Active"}</span>}</td>

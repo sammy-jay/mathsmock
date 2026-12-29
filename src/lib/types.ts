@@ -144,6 +144,8 @@ export type StudentExam = Pick<
   questionCount: number;
   /** The student's own sitting, once they have started. */
   attemptId?: string;
+  /** When their time runs out, while they are sitting it. */
+  endsAt?: string;
   state: "upcoming" | "open" | "started" | "finished" | "missed";
 };
 
@@ -271,11 +273,25 @@ export type OrganizationSummary = Pick<Organization, "id" | "name" | "kind" | "c
   students: number;
   teachers: number;
   exams: number;
+  /** Exams finished, ever and in the weeks that PlatformData covers. */
+  finished: number;
+  finishedLately: number;
+  /** The last time anyone in the account signed in or finished an exam. */
+  lastActiveAt?: string;
+  classes: Pick<ClassGroup, "id" | "name">[];
   owners: Pick<Staff, "id" | "name" | "email" | "status">[];
 };
 export type PlatformData = {
   organizations: OrganizationSummary[];
+  sittingNow: number;
+  /** Exams finished across every account, oldest week first. */
+  weeks: { from: string; finished: number }[];
   requests: AccessRequest[];
   /** Records from before organizations existed, which nobody can see until they are moved into one. */
   earlier: { attempts: number; questions: number; students: number };
 };
+type InAccount = { orgId: string; organization: string; classes: string[] };
+export type PlatformTeacher = StaffSummary & InAccount & { exams: number };
+/** Who a student is and whether they can sign in. Their scores and answers stay with the account. */
+export type PlatformStudent = Omit<StudentSummary, "classIds"> & InAccount & { finished: number };
+export type PeoplePage<T> = { people: T[]; total: number; pageSize: number };

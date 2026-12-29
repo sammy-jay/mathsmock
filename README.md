@@ -19,7 +19,7 @@ Keep `.env` and `.env.local` private. Only `.env.example` belongs in source cont
 
 | Person | Page | What they can do |
 | --- | --- | --- |
-| Platform operator (you) | `/platform` | Create, pause and set student limits for customer accounts, and answer access requests |
+| Platform operator (you) | `/platform` | Create, pause and set student limits for customer accounts, answer access requests, and manage every teacher and student |
 | Owner (school, centre or parent) | `/staff` | Add teachers, classes and students, set exams, and see everything in their account |
 | Teacher | `/staff` | Set and mark exams for the classes they teach, and see only those classes |
 | Student | `/student` | Sit the exams set for their classes, practise, and see their results |
@@ -34,6 +34,16 @@ Keep `.env` and `.env.local` private. Only `.env.example` belongs in source cont
 4. Students get an ID and a PIN. PINs are shown once, so print the login slips or save the CSV. A lost PIN is replaced with a new one.
 
 An email address can belong to only one account.
+
+## Managing teachers and students across accounts
+
+`/platform` has a page for every teacher and a page for every student. Search by name, email or student ID, and filter by account or by who has never signed in, needs a PIN, has not been seen for 30 days or was removed. From there you can:
+
+- add teachers and students to any account, within its student limit
+- make a new sign-in link for a teacher, or a new PIN for a student
+- change a teacher's access, or remove and restore anyone
+
+An account always keeps at least one owner. These pages show names, sign-in details, classes and how many exams each person has set or finished. They do not show questions, answers or scores, and the landing page tells customers so.
 
 ## How exams work
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { Brand } from "@/components/ui";
+import Entry from "@/components/Entry";
 import { messageOf, request } from "@/lib/request";
 
 type Invite = { name: string; email: string; organization: string; returning: boolean };
@@ -49,8 +49,7 @@ export default function JoinForm() {
   };
 
   return (
-    <main className="entry">
-      <header className="entry-bar"><Brand /><Link className="link" href="/staff/login">Teacher sign-in</Link></header>
+    <Entry line="Your exam hall is ready" link={{ href: "/staff/login", label: "Teacher sign-in" }} support="Set a password, and you can start setting exams.">
       {problem ? (
         <div className="entry-card"><h1>This link doesn’t work</h1><p>{problem}</p><Link className="btn btn-outline btn-wide" href="/staff/login">Go to teacher sign-in</Link></div>
       ) : !invite ? <p className="hint" role="status" style={{ margin: "auto" }}>Checking your link…</p> : (
@@ -66,6 +65,6 @@ export default function JoinForm() {
           <button className="btn btn-primary btn-large btn-wide" disabled={saving} type="submit">{saving ? "Saving…" : "Save and sign in"}</button>
         </form>
       )}
-    </main>
+    </Entry>
   );
 }

@@ -9,9 +9,9 @@ import ExamRoom, { type FinishReason, type Submission } from "@/components/stude
 import ExamsView from "@/components/student/ExamsView";
 import HistoryView from "@/components/student/HistoryView";
 import InboxView from "@/components/student/InboxView";
-import PracticeView, { type ExamChoice } from "@/components/student/PracticeView";
+import PracticeView, { type ExamChoice, type Preset } from "@/components/student/PracticeView";
 import ProgressView from "@/components/student/ProgressView";
-import { Brand, Notice, type NoticeState } from "@/components/ui";
+import { Avatar, Brand, Notice, type NoticeState } from "@/components/ui";
 import { drawQuestions } from "@/lib/exam";
 import { useHashTab } from "@/lib/hooks/use-hash-tab";
 import { messageOf, request, RequestError } from "@/lib/request";
@@ -61,6 +61,7 @@ export default function StudentApp() {
   const [bank, setBank] = useState<Question[] | null>(null);
   const [tab, setTab] = useHashTab(TAB_IDS, "exams");
   const [stage, setStage] = useState<Stage>({ name: "home" });
+  const [preset, setPreset] = useState<Preset | undefined>();
   const [examNotice, setExamNotice] = useState("");
   const [notice, setNotice] = useState<NoticeState>(null);
 
@@ -202,6 +203,8 @@ export default function StudentApp() {
             { name: "loginId", label: "Student ID", autoComplete: "username", maxLength: 20, placeholder: "KTR7-0012" },
             { name: "pin", label: "PIN", type: "password", autoComplete: "current-password", inputMode: "numeric", maxLength: 10 },
           ]}
+          line="Ready when you are"
+          support="Sit your exams, practise what you’re weakest on and see your scores."
           footer="No login slip, or lost it? Your teacher can give you a new PIN."
           onDone={() => void open()}
           other={{ href: "/staff/login", label: "Teacher sign-in" }}
@@ -222,7 +225,7 @@ export default function StudentApp() {
 
   const { attempts, organization, student } = data;
   const { settings } = organization;
-  const toPractice = settings.practiceEnabled ? () => goHome("practice") : undefined;
+  const toPractice = settings.practiceEnabled ? (topic?: Preset) => { setPreset(topic); goHome("practice"); } : undefined;
 
   if (stage.name === "exam") return <ExamRoom key={stage.sitting.attemptId} notice={examNotice} onFinish={finish} sitting={stage.sitting} />;
   if (stage.name === "opening") return <div className="screen-loader" role="status">Opening your exam…</div>;
@@ -253,14 +256,14 @@ export default function StudentApp() {
         <Brand href="/student" />
         <nav aria-label="Student">
           {tabs.map(({ id, label, icon: Icon }) => (
-            <button aria-current={shown === id ? "page" : undefined} key={id} onClick={() => setTab(id)} type="button">
+            <button aria-current={shown === id ? "page" : undefined} key={id} onClick={() => { setPreset(undefined); setTab(id); }} type="button">
               <Icon aria-hidden="true" size={20} /><span>{label}</span>
               {id === "inbox" && unread > 0 && <span className="count">{unread}<span className="sr-only"> unread</span></span>}
             </button>
           ))}
         </nav>
         <div className="student-who">
-          <strong>{student.name}</strong>
+          <Avatar name={student.name} /><strong>{student.name}</strong>
           <button aria-label="Sign out" className="btn-icon" onClick={() => void signOut()} title="Sign out" type="button"><LogOut size={20} /></button>
         </div>
       </header>
@@ -268,7 +271,9 @@ export default function StudentApp() {
         <Notice notice={notice} onDismiss={() => setNotice(null)} />
         {shown === "exams" && (
           <ExamsView
+            bank={bank ?? []}
             data={data}
+            onInbox={() => setTab("inbox")}
             onOpen={review}
             onPractise={toPractice}
             onResume={(id, fullscreen) => void enter(`/api/student/attempts/${id}/resume`, fullscreen)}
@@ -276,7 +281,7 @@ export default function StudentApp() {
           />
         )}
         {shown === "practice" && (bank
-          ? <PracticeView attempts={attempts} bank={bank} onStart={start} settings={settings} studentName={student.name} />
+          ? <PracticeView attempts={attempts} bank={bank} key={preset ? `${preset.subject}/${preset.topic}` : "any"} preset={preset} onStart={start} settings={settings} studentName={student.name} />
           : <p className="hint" role="status">Loading questions…</p>)}
         {shown === "progress" && <ProgressView attempts={attempts} bank={bank ?? []} onPractise={toPractice} />}
         {shown === "history" && <HistoryView attempts={attempts} onOpen={review} onPractise={toPractice} />}

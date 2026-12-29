@@ -40,6 +40,7 @@ export const GET = route(async () => {
       opensAt: exam.opensAt, closesAt: exam.closesAt, release: exam.release, showSolutions: exam.showSolutions,
       warningLimit: exam.warningLimit, autoSubmitOnWarnings: exam.autoSubmitOnWarnings, fullscreenRequired: exam.fullscreenRequired,
       teacher: setterName.get(exam.createdBy) ?? "", questionCount: exam.questionIds.length, attemptId: attempt?.id, state,
+      ...(state === "started" ? { endsAt: attempt?.endsAt } : {}),
     };
   });
   const practice = attempts.find((attempt) => attempt.status === "active" && !attempt.examId && attempt.endsAt && new Date(attempt.endsAt) > now);

@@ -12,8 +12,10 @@ export default function PlatformLoginPage() {
         { name: "username", label: "Username", autoComplete: "username" },
         { name: "password", label: "Password", type: "password", autoComplete: "current-password" },
       ]}
+      line="Every account in one place"
       next="/platform"
       other={{ href: "/staff/login", label: "Teacher sign-in" }}
+      support="Schools, teachers and students across the whole of MathsMock."
       title="Platform sign-in"
     >
       For whoever runs MathsMock. Schools, teachers and parents sign in on the teacher page.

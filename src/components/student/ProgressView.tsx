@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 
-import { ColumnChart, Empty, TopicBars } from "@/components/ui";
+import type { Preset } from "@/components/student/PracticeView";
+import { ColumnChart, Empty, Ring, TopicBars } from "@/components/ui";
 import { averageOf, formatDate, percentOf, plural, topicScores } from "@/lib/exam";
+import { topicToWorkOn } from "@/lib/insights";
 import { topicsIn } from "@/lib/subjects";
 import type { Attempt, Question } from "@/lib/types";
 
 const SHOWN_EXAMS = 12;
 
-export default function ProgressView({ attempts, bank, onPractise }: { attempts: Attempt[]; bank: Question[]; onPractise?: () => void }) {
+export default function ProgressView({ attempts, bank, onPractise }: { attempts: Attempt[]; bank: Question[]; onPractise?: (topic?: Preset) => void }) {
   const subjects = [...new Set(attempts.map((attempt) => attempt.subject))];
   const [picked, setPicked] = useState(subjects[0]);
   const subject = subjects.includes(picked) ? picked : subjects[0];
@@ -19,7 +21,7 @@ export default function ProgressView({ attempts, bank, onPractise }: { attempts:
       <>
         <header className="page-head"><h1>Your progress</h1></header>
         <section className="panel">
-          <Empty action={onPractise && <button className="btn btn-primary" onClick={onPractise} type="button">Set up a practice exam</button>} title="No results yet">
+          <Empty action={onPractise && <button className="btn btn-primary" onClick={() => onPractise()} type="button">Set up a practice exam</button>} title="No results yet">
             Finish an exam to see your scores and which topics need work.
           </Empty>
         </section>
@@ -35,6 +37,7 @@ export default function ProgressView({ attempts, bank, onPractise }: { attempts:
   const waiting = own.length - scored.length - held;
   const seen = new Set(own.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId))).size;
   const recent = scored.slice(0, SHOWN_EXAMS).reverse();
+  const focus = topicToWorkOn(own, bank);
   const firstNumber = scored.length - recent.length + 1;
 
   return (
@@ -50,9 +53,18 @@ export default function ProgressView({ attempts, bank, onPractise }: { attempts:
           </div>
         )}
       </header>
+      <section className="hero-panel progress-hero">
+        <div className="hero-main">
+          <h2>{average === null ? "Your first score is on its way" : focus ? `${focus.topic} is where you can gain most` : "You’re strong in everything you’ve tried"}</h2>
+          <p>{average === null
+            ? "It appears here once your teacher has marked your exam or it has closed."
+            : focus ? `You’ve scored ${focus.percent}% on it so far, against ${average}% across ${subject}.` : `You average ${average}% across ${subject}. Keep it up, or try a new topic.`}</p>
+          {onPractise && <div className="button-row"><button className="btn btn-yellow" onClick={() => onPractise(focus ?? undefined)} type="button">{focus ? `Practise ${focus.topic}` : "Set up a practice exam"}</button></div>}
+        </div>
+        {average !== null && <div className="hero-card progress-ring"><Ring percent={average} size={150} /><p>Average in {subject}</p></div>}
+      </section>
       <div className="stats">
         <div className="stat"><span>Exams finished</span><strong className="num">{own.length}</strong>{waiting + held > 0 && <small>{[waiting && `${waiting} waiting for marks`, held && `${held} not released yet`].filter(Boolean).join(", ")}</small>}</div>
-        <div className="stat"><span>Average score</span><strong className="num">{average === null ? "–" : `${average}%`}</strong></div>
         <div className="stat"><span>Best score</span><strong className="num">{scores.length ? `${Math.max(...scores)}%` : "–"}</strong></div>
         <div className="stat"><span>Questions seen</span><strong className="num">{seen}</strong></div>
       </div>

@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import Credentials from "@/components/staff/Credentials";
 import { classNames, titleOf, type Save } from "@/components/staff/shared";
-import { Dialog, Empty, ScoreTag, TopicBars } from "@/components/ui";
+import { Avatar, Dialog, Empty, Person, Ring, ScoreTag, TopicBars } from "@/components/ui";
 import { averageOf, formatDate, percentOf, plural, topicScores } from "@/lib/exam";
 import { messageOf, request } from "@/lib/request";
 import type { AttemptSummary, Credential, DashboardData, StudentSummary } from "@/lib/types";
@@ -14,17 +14,19 @@ const WEAKEST_SHOWN = 6;
 const BATCH = 100;
 const SORTS = ["Name", "Recently active", "Lowest average", "Most exams"] as const;
 
-export default function StudentsView({ classFilter, data, onClassFilter, onMessage, onOpen, onSave }: {
+export default function StudentsView({ classFilter, data, onClassFilter, onMessage, onOpen, onOpenStudent, onSave, openId }: {
   classFilter: string;
   data: DashboardData;
   onClassFilter: (classId: string) => void;
   onMessage: (studentId: string) => void;
   onOpen: (attemptId: string) => void;
+  onOpenStudent: (studentId: string | null) => void;
   onSave: Save;
+  /** The student whose details are open. Kept by the dashboard, so search can open one. */
+  openId: string | null;
 }) {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<(typeof SORTS)[number]>("Name");
-  const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [renewing, setRenewing] = useState(false);
   const [credentials, setCredentials] = useState<Credential[] | null>(null);
@@ -80,12 +82,12 @@ export default function StudentsView({ classFilter, data, onClassFilter, onMessa
               <tbody>
                 {shown.map((student) => (
                   <tr key={student.id}>
-                    <td><strong>{student.name}</strong><br /><span className="hint num">{student.loginId}</span></td>
+                    <td><Person detail={<span className="num">{student.loginId}</span>} name={student.name} /></td>
                     <td data-label="Classes">{classNames(data, student.classIds) || <span className="hint">None</span>}</td>
                     <td data-label="Exams" className="num">{student.attempts.length}</td>
                     <td data-label="Average">{student.average === null ? <span className="hint">No score yet</span> : <ScoreTag percent={student.average} />}</td>
                     <td data-label="Last signed in">{student.lastSeenAt ? formatDate(student.lastSeenAt) : student.hasPin ? <span className="hint">Never</span> : <span className="tag tag-building">Needs a PIN</span>}</td>
-                    <td><button aria-label={`Open ${student.name}`} className="btn btn-small btn-outline" onClick={() => setOpenId(student.id)} type="button">Open</button></td>
+                    <td><button aria-label={`Open ${student.name}`} className="btn btn-small btn-outline" onClick={() => onOpenStudent(student.id)} type="button">Open</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -116,10 +118,10 @@ export default function StudentsView({ classFilter, data, onClassFilter, onMessa
           average={open.average}
           data={data}
           key={open.id}
-          onClose={() => setOpenId(null)}
+          onClose={() => onOpenStudent(null)}
           onIssue={() => issue([open.id])}
           onMessage={onMessage}
-          onOpen={(id) => { setOpenId(null); onOpen(id); }}
+          onOpen={(id) => { onOpenStudent(null); onOpen(id); }}
           onSave={onSave}
           student={open}
         />
@@ -228,11 +230,20 @@ function StudentDetail({ attempts, average, data, onClose, onIssue, onMessage, o
   const patch = (body: object, done: string) => onSave(() => request(`/api/staff/students/${student.id}`, "PATCH", body), done);
   return (
     <Dialog
-      description={`Student ID ${student.loginId}. ${plural(attempts.length, "exam")} finished${average === null ? "" : `, average ${average}%`}.`}
+      description={`Student ID ${student.loginId}`}
       onClose={onClose}
       title={student.name}
       wide
     >
+      <div className="student-summary">
+        {average === null ? <Avatar name={student.name} /> : <Ring percent={average} size={104} />}
+        <dl>
+          <div><dt>Average</dt><dd>{average === null ? "No score yet" : `${average}%`}</dd></div>
+          <div><dt>Exams finished</dt><dd className="num">{attempts.length}</dd></div>
+          <div><dt>Classes</dt><dd>{classNames(data, student.classIds) || "None"}</dd></div>
+          <div><dt>Last signed in</dt><dd>{student.lastSeenAt ? formatDate(student.lastSeenAt) : "Never"}</dd></div>
+        </dl>
+      </div>
       {active ? (
         <div className="button-row">
           <button className="btn btn-outline" onClick={() => onMessage(student.id)} type="button">Message</button>

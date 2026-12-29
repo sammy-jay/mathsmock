@@ -43,6 +43,7 @@ async function createIndexes(db: Db): Promise<void> {
       { key: { orgId: 1, createdAt: -1 } },
       { key: { studentId: 1, createdAt: -1 } },
       { key: { examId: 1 } },
+      { key: { status: 1, endsAt: 1 } },
       { key: { sitting: 1 }, unique: true, partialFilterExpression: { sitting: { $exists: true } } },
     ]),
     db.collection("messages").createIndexes([{ key: { studentId: 1, createdAt: 1 } }, { key: { orgId: 1, staffId: 1 } }]),

@@ -25,7 +25,7 @@ export default function HistoryView({ attempts, onOpen, onPractise }: { attempts
             ))}
           </ul>
         ) : (
-          <Empty action={onPractise && <button className="btn btn-primary" onClick={onPractise} type="button">Set up a practice exam</button>} title="No exams yet">
+          <Empty action={onPractise && <button className="btn btn-primary" onClick={() => onPractise()} type="button">Set up a practice exam</button>} title="No exams yet">
             Every exam you finish is kept here.
           </Empty>
         )}

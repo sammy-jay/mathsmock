@@ -1,9 +1,11 @@
 "use client";
 
-import { ClipboardCheck, FileText, GraduationCap, LayoutDashboard, LibraryBig, LogOut, MessagesSquare, Radio, School, Settings, Users } from "lucide-react";
+import { ClipboardCheck, FilePlus2, FileText, GraduationCap, LayoutDashboard, LibraryBig, MessagesSquare, Radio, School, Settings, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import Finder, { type FinderItem } from "@/components/Finder";
+import Shell, { type ShellItem } from "@/components/Shell";
 import AttemptReview from "@/components/staff/AttemptReview";
 import ClassesView from "@/components/staff/ClassesView";
 import ExamsView, { type ExamScreen } from "@/components/staff/ExamsView";
@@ -15,25 +17,27 @@ import ResultsView, { ANY, NO_FILTERS, type ResultFilters } from "@/components/s
 import SettingsView from "@/components/staff/SettingsView";
 import StudentsView from "@/components/staff/StudentsView";
 import TeamView from "@/components/staff/TeamView";
-import { timeLeft, useNow, type Save, type StaffTab } from "@/components/staff/shared";
-import { Brand, Notice, type NoticeState } from "@/components/ui";
+import { classNames, stageOf, timeLeft, type Save, type StaffTab } from "@/components/staff/shared";
+import { Notice, type NoticeState } from "@/components/ui";
 import { useHashTab } from "@/lib/hooks/use-hash-tab";
+import { useNow } from "@/lib/hooks/use-now";
 import { teamLabel } from "@/lib/labels";
 import { messageOf, request, RequestError } from "@/lib/request";
 import type { DashboardData, LiveAttempt, TeacherMessage } from "@/lib/types";
 
-const TABS: { id: StaffTab; label: string; icon: typeof Users }[] = [
+const TABS: ShellItem<StaffTab>[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "exams", label: "Exams", icon: FileText },
-  { id: "live", label: "Live exams", icon: Radio },
+  { id: "exams", label: "Exams", icon: FileText, group: "Exams" },
+  { id: "live", label: "Live exams", icon: Radio, live: true },
   { id: "results", label: "Results", icon: ClipboardCheck },
-  { id: "classes", label: "Classes", icon: School },
+  { id: "questions", label: "Question bank", icon: LibraryBig },
+  { id: "classes", label: "Classes", icon: School, group: "People" },
   { id: "students", label: "Students", icon: Users },
   { id: "team", label: "Teachers", icon: GraduationCap },
-  { id: "questions", label: "Question bank", icon: LibraryBig },
   { id: "messages", label: "Messages", icon: MessagesSquare },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "settings", label: "Settings", icon: Settings, group: "Account" },
 ];
+const DOCK: StaffTab[] = ["overview", "exams", "results", "students"];
 const TAB_IDS = TABS.map((tab) => tab.id);
 const REFRESH_MS = 60000;
 const LIVE_MS = 10000;
@@ -49,6 +53,8 @@ export default function StaffDashboard() {
   const [examScreen, setExamScreen] = useState<ExamScreen>({ name: "list" });
   const [openAttemptId, setOpenAttemptId] = useState<string | null>(null);
   const [threadId, setThreadId] = useState("");
+  const [openStudentId, setOpenStudentId] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
   const now = useNow(1000);
   const isOwner = data?.me.role === "owner";
   const tab = hashTab === "team" && data && !isOwner ? "overview" : hashTab;
@@ -88,14 +94,6 @@ export default function StaffDashboard() {
     };
   }, [loadLive, refresh]);
 
-  // On a phone the menu scrolls sideways, so bring the current page's button into view.
-  const nav = useRef<HTMLElement>(null);
-  const ready = data !== null;
-  useEffect(() => {
-    const current = nav.current?.querySelector<HTMLElement>("[aria-current]");
-    if (nav.current && current) nav.current.scrollLeft = current.offsetLeft - (nav.current.clientWidth - current.offsetWidth) / 2;
-  }, [tab, ready]);
-
   const save: Save = async (action, done) => {
     try {
       const result = await action();
@@ -130,6 +128,7 @@ export default function StaffDashboard() {
     }
   }, []);
 
+  const openFinder = useCallback(() => setFinding(true), []);
   const sitting = live.filter((attempt) => timeLeft(attempt, now) > 0);
   const badges: Partial<Record<StaffTab, number>> = {
     live: sitting.length,
@@ -138,8 +137,14 @@ export default function StaffDashboard() {
   };
   const messageStudent = (studentId: string) => {
     setOpenAttemptId(null);
+    setOpenStudentId(null);
     setThreadId(studentId);
     setTab("messages");
+  };
+  const showStudent = (studentId: string) => {
+    setClassFilter(ANY);
+    setOpenStudentId(studentId);
+    setTab("students");
   };
   const showResults = (change: Partial<ResultFilters>) => {
     setFilters({ ...NO_FILTERS, ...change });
@@ -150,45 +155,58 @@ export default function StaffDashboard() {
     setTab("exams");
   };
 
+  const openPage = (id: StaffTab) => {
+    if (id === "exams") setExamScreen({ name: "list" });
+    setTab(id);
+  };
+  const pages = TABS
+    .filter(({ id }) => id !== "team" || isOwner)
+    .map((item) => ({ ...item, badge: badges[item.id], label: item.id === "team" && data ? teamLabel(data.organization.kind).many : item.label }));
+  const find = (): FinderItem[] => data ? [
+    ...(data.classes.length ? [{ key: "new-exam", title: "Set an exam", detail: "Start a new paper", icon: FilePlus2, words: "create new", onOpen: () => showExam({ name: "edit" }) }] : []),
+    ...pages.map(({ id, icon, label }) => ({ key: id, title: label, detail: "Page", icon, onOpen: () => openPage(id) })),
+    ...data.students.filter((student) => student.status === "active").map((student) => ({
+      key: student.id, title: student.name, detail: `${student.loginId} · ${classNames(data, student.classIds) || "No class"}`, onOpen: () => showStudent(student.id),
+    })),
+    ...data.exams.map((exam) => ({ key: exam.id, title: exam.title, detail: `${exam.subject} · ${stageOf(exam, now)}`, icon: FileText, words: "exam", onOpen: () => showExam({ name: "detail", id: exam.id }) })),
+    ...data.classes.map((item) => ({ key: item.id, title: item.name, detail: "Students in this class", icon: School, words: "class", onOpen: () => { setClassFilter(item.id); setTab("students"); } })),
+  ] : [];
+
   return (
-    <div className="admin">
-      <aside className="admin-side">
-        <Brand href="/staff" />
-        {data && <p className="admin-org">{data.organization.name}<small>{data.me.name}</small></p>}
-        <nav aria-label="Dashboard" ref={nav}>
-          {TABS.filter(({ id }) => id !== "team" || isOwner).map(({ id, label, icon: Icon }) => (
-            <button aria-current={tab === id ? "page" : undefined} key={id} onClick={() => { if (id === "exams") setExamScreen({ name: "list" }); setTab(id); }} type="button">
-              <Icon aria-hidden="true" size={21} /><span>{id === "team" && data ? teamLabel(data.organization.kind).many : label}</span>
-              {Boolean(badges[id]) && <span className={`count num ${id === "live" ? "count-live" : ""}`}>{badges[id]}</span>}
-            </button>
-          ))}
-        </nav>
-        <div className="admin-side-foot">
-          <button onClick={async () => { await request("/api/staff/logout", "POST").catch(() => undefined); router.replace("/staff/login"); }} type="button"><LogOut aria-hidden="true" size={21} /><span>Sign out</span></button>
-        </div>
-      </aside>
-      <main className="admin-main">
-        <Notice notice={notice} onDismiss={() => setNotice(null)} />
-        {!data ? (
-          notice?.kind === "error"
-            ? <button className="btn btn-primary" onClick={() => { setNotice(null); void refresh(); }} type="button">Try again</button>
-            : <p className="hint" role="status">Loading your dashboard…</p>
-        ) : (
-          <>
-            {tab === "overview" && <OverviewView data={data} now={now} onExam={showExam} onMessage={messageStudent} onOpen={setOpenAttemptId} onResults={showResults} onTab={setTab} sitting={sitting.length} />}
-            {tab === "exams" && <ExamsView data={data} now={now} onOpen={setOpenAttemptId} onSave={save} onScreen={(screen) => { setExamScreen(screen); window.scrollTo({ top: 0 }); }} screen={examScreen} />}
-            {tab === "live" && <LiveView active={live} now={now} onMessage={messageStudent} onSave={save} />}
-            {tab === "results" && <ResultsView data={data} filters={filters} onFilters={setFilters} onOpen={setOpenAttemptId} />}
-            {tab === "classes" && <ClassesView data={data} onSave={save} onStudents={(classId) => { setClassFilter(classId); setTab("students"); }} />}
-            {tab === "students" && <StudentsView classFilter={classFilter} data={data} onClassFilter={setClassFilter} onMessage={messageStudent} onOpen={setOpenAttemptId} onSave={save} />}
-            {tab === "team" && <TeamView data={data} onSave={save} />}
-            {tab === "questions" && <QuestionsView data={data} onSave={save} />}
-            {tab === "messages" && <MessagesView data={data} onRead={markRead} onSend={sendMessage} onThread={setThreadId} threadId={threadId} />}
-            {tab === "settings" && <SettingsView data={data} onSave={save} />}
-          </>
-        )}
-        {openAttemptId && <AttemptReview attemptId={openAttemptId} key={openAttemptId} onClose={() => setOpenAttemptId(null)} onMessage={messageStudent} onSave={save} />}
-      </main>
-    </div>
+    <Shell
+      current={tab}
+      dock={DOCK}
+      home="/staff"
+      items={pages}
+      onSearch={openFinder}
+      onSelect={openPage}
+      onSignOut={() => void request("/api/staff/logout", "POST").catch(() => undefined).then(() => router.replace("/staff/login"))}
+      person={data?.me.name}
+      place={data?.organization.name}
+      role={data ? (isOwner ? "Owner" : "Teacher") : undefined}
+      searchLabel="Search students, exams and pages"
+    >
+      <Notice notice={notice} onDismiss={() => setNotice(null)} />
+      {!data ? (
+        notice?.kind === "error"
+          ? <button className="btn btn-primary" onClick={() => { setNotice(null); void refresh(); }} type="button">Try again</button>
+          : <p className="hint" role="status">Loading your dashboard…</p>
+      ) : (
+        <>
+          {tab === "overview" && <OverviewView data={data} now={now} onClass={(classId) => { setClassFilter(classId); setTab("students"); }} onExam={showExam} onMessage={messageStudent} onOpen={setOpenAttemptId} onResults={showResults} onStudent={showStudent} onTab={setTab} sitting={sitting} />}
+          {tab === "exams" && <ExamsView data={data} now={now} onOpen={setOpenAttemptId} onSave={save} onScreen={(screen) => { setExamScreen(screen); window.scrollTo({ top: 0 }); }} screen={examScreen} />}
+          {tab === "live" && <LiveView active={live} now={now} onMessage={messageStudent} onSave={save} />}
+          {tab === "results" && <ResultsView data={data} filters={filters} onFilters={setFilters} onOpen={setOpenAttemptId} />}
+          {tab === "classes" && <ClassesView data={data} onSave={save} onStudents={(classId) => { setClassFilter(classId); setTab("students"); }} />}
+          {tab === "students" && <StudentsView classFilter={classFilter} data={data} onClassFilter={setClassFilter} onMessage={messageStudent} onOpen={setOpenAttemptId} onOpenStudent={setOpenStudentId} onSave={save} openId={openStudentId} />}
+          {tab === "team" && <TeamView data={data} onSave={save} />}
+          {tab === "questions" && <QuestionsView data={data} onSave={save} />}
+          {tab === "messages" && <MessagesView data={data} onRead={markRead} onSend={sendMessage} onThread={setThreadId} threadId={threadId} />}
+          {tab === "settings" && <SettingsView data={data} onSave={save} />}
+        </>
+      )}
+      {openAttemptId && <AttemptReview attemptId={openAttemptId} key={openAttemptId} onClose={() => setOpenAttemptId(null)} onMessage={messageStudent} onSave={save} />}
+      {finding && data && <Finder items={find} label="Search" onClose={() => setFinding(false)} />}
+    </Shell>
   );
 }

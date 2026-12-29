@@ -6,6 +6,8 @@ import { buildPool, drawSize, plural, type QuestionMix } from "@/lib/exam";
 import { subjectsIn, topicsIn, typeOf, subjectOf } from "@/lib/subjects";
 import type { Attempt, ExamRules, Question, QuestionType, SiteSettings } from "@/lib/types";
 
+/** A topic to start from, when a student comes here from a suggestion. */
+export type Preset = { subject: string; topic: string };
 export type ExamChoice = { subject: string; pool: Question[]; count: number };
 
 const MIXES: { name: QuestionMix; description: string }[] = [
@@ -27,19 +29,21 @@ export default function PracticeView({
   attempts,
   bank,
   onStart,
+  preset,
   settings,
   studentName,
 }: {
   attempts: Attempt[];
   bank: Question[];
   onStart: (choice: ExamChoice) => void;
+  preset?: Preset;
   settings: SiteSettings;
   studentName: string;
 }) {
   const subjects = subjectsIn(bank);
-  const [pickedSubject, setPickedSubject] = useState(subjects[0]);
+  const [pickedSubject, setPickedSubject] = useState(preset?.subject ?? subjects[0]);
   const [pickedType, setPickedType] = useState<QuestionType>("mcq");
-  const [pickedTopics, setPickedTopics] = useState<string[] | null>(null); // null means every topic
+  const [pickedTopics, setPickedTopics] = useState<string[] | null>(preset ? [preset.topic] : null); // null means every topic
   const [mix, setMix] = useState<QuestionMix>("Mixed");
   const [wantedCount, setWantedCount] = useState(10);
 

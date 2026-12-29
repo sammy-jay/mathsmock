@@ -2,7 +2,7 @@ import { Download } from "lucide-react";
 
 import AttemptTags from "@/components/staff/AttemptTags";
 import { ATTEMPT_LIMIT, downloadCsv, RESULT_HEADINGS, resultCells, titleOf } from "@/components/staff/shared";
-import { Empty, ScoreTag } from "@/components/ui";
+import { Empty, Person, ScoreTag } from "@/components/ui";
 import { formatDate, percentOf } from "@/lib/exam";
 import type { DashboardData } from "@/lib/types";
 
@@ -62,7 +62,7 @@ export default function ResultsView({ data, filters, onFilters, onOpen }: {
                   const pending = attempt.markingStatus === "pending";
                   return (
                     <tr key={attempt.id}>
-                      <td><strong>{attempt.studentName}</strong></td>
+                      <td><Person name={attempt.studentName} /></td>
                       <td data-label="Exam">{titleOf(attempt)}<br /><span className="hint">{attempt.subject}</span></td>
                       <td data-label="Score"><ScoreTag percent={percentOf(attempt)} /></td>
                       <td data-label="Notes"><AttemptTags attempt={attempt} /></td>

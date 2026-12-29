@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import Conversation from "@/components/Conversation";
-import { Empty } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
 import { formatDate } from "@/lib/exam";
 import type { DashboardData } from "@/lib/types";
 
@@ -51,6 +51,7 @@ export default function MessagesView({
               const unread = unreadIn(message.studentId);
               return (
                 <button aria-current={openId === message.studentId ? "true" : undefined} key={message.studentId} onClick={() => onThread(message.studentId)} type="button">
+                  <Avatar name={message.studentName} />
                   <span className="row-main"><strong>{message.studentName}</strong><small>{message.sender === "teacher" && "You: "}{message.message}</small></span>
                   {unread > 0 ? <span className="count">{unread}</span> : <small>{formatDate(message.createdAt).split(",")[0]}</small>}
                 </button>

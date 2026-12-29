@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 import { formatClock, percentOf } from "@/lib/exam";
 import type { Attempt, AttemptSummary, DashboardData, Exam, LiveAttempt } from "@/lib/types";
 
@@ -10,15 +8,6 @@ export type StaffTab = "overview" | "exams" | "live" | "results" | "classes" | "
 
 /** Runs a change, then reloads the dashboard. Throws what went wrong, so that forms can show it. */
 export type Save = <T>(action: () => Promise<T>, done?: string) => Promise<T>;
-
-export function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-}
 
 /** Seconds left in an exam that is still being sat. */
 export function timeLeft(attempt: Pick<Attempt, "startedAt" | "endsAt" | "createdAt" | "durationSeconds">, now: number): number {

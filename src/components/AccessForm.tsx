@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Brand } from "@/components/ui";
+import Entry from "@/components/Entry";
 import { KIND_LABEL, KINDS } from "@/lib/labels";
 import { messageOf, request } from "@/lib/request";
 import type { OrganizationKind } from "@/lib/types";
@@ -35,8 +35,7 @@ export default function AccessForm() {
   };
 
   return (
-    <main className="entry">
-      <header className="entry-bar"><Brand /><Link className="link" href="/staff/login">Teacher sign-in</Link></header>
+    <Entry line="A private exam hall for your students" link={{ href: "/staff/login", label: "Teacher sign-in" }} support="Your teachers, your classes, your questions. Nobody else can get in.">
       {sentTo ? (
         <div className="entry-card">
           <h1>Request received</h1>
@@ -70,6 +69,6 @@ export default function AccessForm() {
           <button className="btn btn-primary btn-large btn-wide" disabled={sending} type="submit">{sending ? "Sending…" : "Send request"}</button>
         </form>
       )}
-    </main>
+    </Entry>
   );
 }

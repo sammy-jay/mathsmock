@@ -5,7 +5,7 @@ import AttemptTags from "@/components/staff/AttemptTags";
 import ExamEditor from "@/components/staff/ExamEditor";
 import { CollectButton } from "@/components/staff/LiveView";
 import { classNames, downloadCsv, RESULT_HEADINGS, resultCells, stageOf, timeLeft, type ExamStage, type Save } from "@/components/staff/shared";
-import { Empty, ScoreTag } from "@/components/ui";
+import { Empty, Person, ScoreTag } from "@/components/ui";
 import { averageOf, formatDate, percentOf, plural } from "@/lib/exam";
 import { messageOf, request } from "@/lib/request";
 import type { AttemptSummary, DashboardData, ExamSummary } from "@/lib/types";
@@ -152,7 +152,7 @@ function ExamDetail({ data, exam, now, onOpen, onSave, onScreen }: {
                       const pending = attempt?.markingStatus === "pending";
                       return (
                         <tr key={student.id}>
-                          <td><strong>{student.name}</strong></td>
+                          <td><Person name={student.name} /></td>
                           <td data-label="Score">{done ? <ScoreTag percent={percentOf(attempt)} /> : attempt
                             ? sitting ? <span className="tag tag-strong">Sitting now</span> : <span className="tag tag-weak">Didn’t submit</span>
                             : <span className="hint">{stage === "Closed" ? "Didn’t sit it" : "Not started"}</span>}</td>

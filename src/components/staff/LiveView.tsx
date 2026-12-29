@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import AttemptTags from "@/components/staff/AttemptTags";
 import { timeAgo, timeLeft, titleOf, type Save } from "@/components/staff/shared";
-import { Empty } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
 import { formatClock, formatDate } from "@/lib/exam";
 import { messageOf, request } from "@/lib/request";
 import type { LiveAttempt } from "@/lib/types";
@@ -49,6 +49,7 @@ export default function LiveView({ active, now, onMessage, onSave }: { active: L
           <ul className="rows rows-inset">
             {unfinished.map((attempt) => (
               <li className="row row-wrap" key={attempt.id}>
+                <Avatar name={attempt.studentName} />
                 <span className="row-main"><strong>{attempt.studentName}</strong><small>{titleOf(attempt)} · {attempt.subject} · started {formatDate(attempt.startedAt ?? attempt.createdAt)}</small></span>
                 <span className="hint">{attempt.answered.filter(Boolean).length} of {attempt.answered.length} answered</span>
                 <CollectButton attemptId={attempt.id} name={attempt.studentName} onSave={onSave} />

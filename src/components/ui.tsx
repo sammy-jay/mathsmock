@@ -10,16 +10,49 @@ export function Brand({ href = "/" }: { href?: string }) {
   return (
     <Link className="brand" href={href}>
       <svg aria-hidden="true" viewBox="0 0 32 32">
-        <rect fill="var(--green)" height="32" rx="7" width="32" />
-        <g fill="none" stroke="#fff" strokeWidth="2">
-          <circle cx="10.5" cy="10.5" r="4" />
-          <circle cx="10.5" cy="21.5" r="4" />
-          <circle cx="21.5" cy="21.5" r="4" />
+        <rect className="brand-back" fill="var(--blue)" height="32" rx="9" width="32" />
+        <g className="brand-rings" fill="none" stroke="#fff" strokeWidth="2.2">
+          <circle cx="10.5" cy="10.5" r="3.9" />
+          <circle cx="10.5" cy="21.5" r="3.9" />
+          <circle cx="21.5" cy="21.5" r="3.9" />
         </g>
-        <circle cx="21.5" cy="10.5" fill="#fff" r="5" />
+        <circle cx="21.5" cy="10.5" fill="var(--yellow)" r="5" />
       </svg>
       MathsMock
     </Link>
+  );
+}
+
+const AVATAR_TINTS = 5;
+
+/** Initials on a colour that stays the same for the same name. */
+export function Avatar({ name }: { name: string }) {
+  const words = name.trim().split(/\s+/);
+  const initials = `${words[0]?.[0] ?? ""}${words.length > 1 ? words.at(-1)?.[0] ?? "" : ""}`.toUpperCase();
+  const tint = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % AVATAR_TINTS;
+  return <span aria-hidden="true" className={`avatar avatar-${tint}`}>{initials}</span>;
+}
+
+export function Person({ detail, name }: { detail?: ReactNode; name: string }) {
+  return (
+    <span className="person">
+      <Avatar name={name} />
+      <span><strong>{name}</strong>{detail && <small>{detail}</small>}</span>
+    </span>
+  );
+}
+
+/** A score as a ring that fills up. The number inside carries the meaning. */
+export function Ring({ percent, size = 120 }: { percent: number; size?: number }) {
+  const length = 2 * Math.PI * 45;
+  return (
+    <span className="score-ring" style={{ width: size, height: size }}>
+      <svg aria-hidden="true" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="45" />
+        {percent > 0 && <circle cx="50" cy="50" r="45" strokeDasharray={`${(percent / 100) * length} ${length}`} />}
+      </svg>
+      <strong className="num" style={{ fontSize: size * 0.27 }}>{percent}%</strong>
+    </span>
   );
 }
 

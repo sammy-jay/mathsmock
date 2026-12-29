@@ -1,4 +1,4 @@
-import { badRequest, integer, notFound, oneOf, readBody, route } from "@/lib/server/http";
+import { badRequest, integer, notFound, oneOf, readBody, route, text } from "@/lib/server/http";
 import { requirePlatformOwner } from "@/lib/server/session";
 import type { Organization } from "@/lib/types";
 
@@ -7,6 +7,7 @@ export const PATCH = route(async (request, context: { params: Promise<{ id: stri
   const { id } = await context.params;
   const body = await readBody(request);
   const change: Partial<Organization> = {};
+  if (body.name !== undefined) change.name = text(body.name, "Name", 120);
   if (body.studentLimit !== undefined) change.studentLimit = integer(body.studentLimit, "Student limit", 1, 20000);
   if (body.status !== undefined) change.status = oneOf(body.status, "status", ["active", "suspended"] as const);
   if (!Object.keys(change).length) throw badRequest("There is nothing to change.");

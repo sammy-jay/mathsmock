@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import type { Collections } from "@/lib/server/collections";
 import { hashSecret, hashToken, newPin, newToken } from "@/lib/server/crypto";
-import { badRequest, HttpError } from "@/lib/server/http";
+import { badRequest, HttpError, notFound, text } from "@/lib/server/http";
 import type { Credential, Organization, Staff, StaffSummary, Student, StudentSummary } from "@/lib/types";
 
 const INVITE_DAYS = 7;
+const ENROL_BATCH = 100;
 
 /** A single-use link for setting a password. Any earlier link for this person stops working. */
 export async function createInvite(c: Collections, staff: Pick<Staff, "id" | "orgId">): Promise<string> {
@@ -36,6 +37,37 @@ export async function createStaff(
   return staff;
 }
 
+/** Adds someone to a team. A person who left can be invited back with the same email. */
+export async function inviteStaff(c: Collections, input: Pick<Staff, "orgId" | "name" | "email" | "role">): Promise<{ staff: Staff; token: string }> {
+  const { orgId, name, email, role } = input;
+  const existing = await c.staff.findOne({ email });
+  if (existing?.orgId === orgId && existing.status !== "removed") {
+    throw new HttpError(409, `${existing.name} is already on this team with this email.`);
+  }
+  let staff: Staff;
+  if (existing?.orgId === orgId) {
+    await c.staff.updateOne({ id: existing.id }, { $set: { name, role, status: "invited" }, $unset: { passwordHash: "" } });
+    staff = { ...existing, name, role, status: "invited" };
+  } else {
+    staff = await createStaff(c, input);
+  }
+  return { staff, token: await createInvite(c, staff) };
+}
+
+/** Ends a teacher's access. Their exams, questions and results stay with the account. */
+export async function removeStaff(c: Collections, { id, orgId }: Pick<Staff, "id" | "orgId">): Promise<void> {
+  const result = await c.staff.updateOne(
+    { id, orgId, status: { $ne: "removed" } },
+    { $set: { status: "removed" }, $unset: { passwordHash: "" } },
+  );
+  if (!result.matchedCount) throw notFound("Teacher not found.");
+  await Promise.all([
+    c.sessions.deleteMany({ userId: id }),
+    c.invites.deleteMany({ staffId: id }),
+    c.classes.updateMany({ orgId }, { $pull: { teacherIds: id } }),
+  ]);
+}
+
 export function staffSummary(staff: Staff): StaffSummary {
   const { id, name, email, role, status, createdAt, lastSeenAt } = staff;
   return { id, name, email, role, status, createdAt, lastSeenAt };
@@ -46,11 +78,11 @@ export function studentSummary(student: Student): StudentSummary {
   return { id, name, loginId, classIds, status, createdAt, lastSeenAt, hasPin: Boolean(pinHash) };
 }
 
-export async function requireSeats(c: Collections, org: Organization, wanted: number): Promise<void> {
+export async function requireSeats(c: Collections, org: Organization, wanted: number, advice = "Contact MathsMock to raise the limit."): Promise<void> {
   const used = await c.students.countDocuments({ orgId: org.id, status: "active" });
   if (used + wanted <= org.studentLimit) return;
   const left = Math.max(0, org.studentLimit - used);
-  throw new HttpError(409, `Your plan covers ${org.studentLimit} students and has ${left} ${left === 1 ? "place" : "places"} left. Contact MathsMock to raise the limit.`);
+  throw new HttpError(409, `This account covers ${org.studentLimit} students and has ${left} ${left === 1 ? "place" : "places"} left. ${advice}`);
 }
 
 /** Takes student numbers out of the organization's sequence, so that no two students share an ID. */
@@ -62,6 +94,13 @@ async function takeLoginIds(c: Collections, org: Organization, count: number): P
   );
   const first = before?.nextStudentNumber ?? org.nextStudentNumber;
   return Array.from({ length: count }, (_, index) => `${org.code}-${String(first + index).padStart(4, "0")}`);
+}
+
+/** Reads the list of names sent when enrolling students. */
+export function readNames(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.length) throw badRequest("Enter at least one name.");
+  if (value.length > ENROL_BATCH) throw badRequest(`Add up to ${ENROL_BATCH} students at a time.`);
+  return value.map((name) => text(name, "Each name", 80));
 }
 
 export async function createStudents(c: Collections, org: Organization, names: string[], classIds: string[]): Promise<Student[]> {

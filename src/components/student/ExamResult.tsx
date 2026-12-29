@@ -4,11 +4,17 @@ import { Check, Clock3, Flag, X } from "lucide-react";
 import { useState } from "react";
 
 import type { FinishReason } from "@/components/student/ExamRoom";
-import { Brand, TopicBars } from "@/components/ui";
-import { formatClock, formatDate, marksFor, percentOf, plural, questionFor, topicScores } from "@/lib/exam";
+import type { Preset } from "@/components/student/PracticeView";
+import { Brand, Ring, TopicBars } from "@/components/ui";
+import { bandOf, formatClock, formatDate, marksFor, percentOf, plural, questionFor, topicScores, type Band } from "@/lib/exam";
 import { typeOf } from "@/lib/subjects";
 import type { Attempt } from "@/lib/types";
 
+const VERDICT: Record<Band, string> = {
+  strong: "Strong work. Check the ones you missed, then try something harder.",
+  building: "You’re getting there. Your weakest topic is the quickest way up.",
+  weak: "This one needs more practice. Go through the answers below first.",
+};
 const FILTERS = ["All", "To review", "Flagged"] as const;
 
 export default function ExamResult({
@@ -20,11 +26,13 @@ export default function ExamResult({
   attempt: Attempt;
   onClose: () => void;
   /** Left out when practice is switched off. */
-  onPractise?: () => void;
+  onPractise?: (topic?: Preset) => void;
   reason?: FinishReason;
 }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const percent = percentOf(attempt);
+  const topics = topicScores([attempt]).sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0));
+  const weakest = percent !== null && topics[0]?.percent !== null && topics[0]?.percent < 75 ? topics[0] : undefined;
   const items = attempt.answers.flatMap((answer, index) => {
     const question = questionFor(attempt, answer.questionId);
     if (!question) return [];
@@ -64,8 +72,8 @@ export default function ExamResult({
             </>
           ) : (
             <>
-              <h1 className="num">{percent}<span>%</span></h1>
-              <p>{attempt.score} of {plural(attempt.total, "mark")}</p>
+              <h1 className="sr-only">You scored {percent}%</h1>
+              <div className="result-ring"><Ring percent={percent} size={190} /><p><strong className="num">{attempt.score} of {plural(attempt.total, "mark")}</strong>{VERDICT[bandOf(percent)]}</p></div>
             </>
           )}
           <dl>
@@ -74,12 +82,14 @@ export default function ExamResult({
             <div><dt>Sat on</dt><dd>{formatDate(attempt.createdAt)}</dd></div>
             {attempt.collected && <div><dt>Submitted by</dt><dd>Your teacher, from saved answers</dd></div>}
           </dl>
-          {onPractise && !attempt.examId && <button className="btn btn-primary" onClick={onPractise} type="button">Set up another practice exam</button>}
+          {onPractise && (weakest
+            ? <button className="btn btn-primary" onClick={() => onPractise({ subject: attempt.subject, topic: weakest.topic })} type="button">Practise {weakest.topic}</button>
+            : !attempt.examId && <button className="btn btn-primary" onClick={() => onPractise()} type="button">Set up another practice exam</button>)}
         </div>
         {percent !== null && (
           <div className="result-topics">
             <h2>By topic</h2>
-            <TopicBars scores={topicScores([attempt]).sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0))} />
+            <TopicBars scores={topics} />
           </div>
         )}
       </section>

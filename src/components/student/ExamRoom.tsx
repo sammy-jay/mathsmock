@@ -170,6 +170,7 @@ export default function ExamRoom({
         </div>
         <button className="btn btn-outline" onClick={() => setConfirming(true)} type="button">Submit exam</button>
       </header>
+      <div aria-hidden="true" className="exam-progress"><span style={{ width: `${(answeredCount / questions.length) * 100}%` }} /></div>
       <p aria-live="assertive" className="sr-only">{secondsLeft === 60 ? "One minute left" : ""}</p>
 
       <div className="exam-body">
