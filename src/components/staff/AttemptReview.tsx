@@ -1,9 +1,11 @@
 import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Pill } from "@/components/motion";
+import QuestionPicture from "@/components/QuestionPicture";
 import AttemptTags from "@/components/staff/AttemptTags";
 import { titleOf, type Save } from "@/components/staff/shared";
-import { Dialog } from "@/components/ui";
+import { Dialog, Skeleton } from "@/components/ui";
 import { formatClock, formatDate, marksFor, percentOf, plural, questionFor } from "@/lib/exam";
 import { messageOf, request } from "@/lib/request";
 import { typeOf } from "@/lib/subjects";
@@ -25,7 +27,7 @@ export default function AttemptReview({ attemptId, ...actions }: Actions & { att
   if (attempt) return <Review attempt={attempt} {...actions} />;
   return (
     <Dialog onClose={actions.onClose} title={error ? "This exam can’t be opened" : "Opening the exam"} wide>
-      <p role="status">{error || "Loading the answers…"}</p>
+      {error ? <p role="alert">{error}</p> : <Skeleton label="Loading the answers…" rows={5} />}
     </Dialog>
   );
 }
@@ -76,6 +78,7 @@ function Review({ attempt, onClose, onMessage, onSave }: Actions & { attempt: At
 
   return (
     <Dialog
+      opened
       description={`${titleOf(attempt)} · ${attempt.subject} · ${formatDate(attempt.createdAt)} · ${formatClock(attempt.durationSeconds)} taken`}
       onClose={onClose}
       title={`${attempt.studentName}: ${percent === null ? "to be marked" : `${percent}% (${attempt.score} of ${attempt.total})`}`}
@@ -103,6 +106,7 @@ function Review({ attempt, onClose, onMessage, onSave }: Actions & { attempt: At
                     : <span className="tag tag-weak"><X aria-hidden="true" size={15} /> {answer.selectedIndex === null ? "Not answered" : "Incorrect"}</span>)}
                 </div>
                 <p className="exam-text review-prompt">{question.prompt}</p>
+                <QuestionPicture image={question.image} />
                 <dl className="review-answers">
                   <div><dt>Student’s answer</dt><dd className="exam-text">{theory
                     ? answer.response?.trim() || "No answer given"
@@ -116,7 +120,7 @@ function Review({ attempt, onClose, onMessage, onSave }: Actions & { attempt: At
                       <legend>Marks out of {highest}</legend>
                       <div className="segments">
                         {Array.from({ length: highest + 1 }, (_, value) => (
-                          <button aria-pressed={marks[question.id] === value} className="num" key={value} onClick={() => setMarks((current) => ({ ...current, [question.id]: value }))} type="button">{value}</button>
+                          <button aria-pressed={marks[question.id] === value} className="num" key={value} onClick={() => setMarks((current) => ({ ...current, [question.id]: value }))} type="button">{marks[question.id] === value && <Pill group={`marks-${question.id}`} />}{value}</button>
                         ))}
                       </div>
                     </fieldset>

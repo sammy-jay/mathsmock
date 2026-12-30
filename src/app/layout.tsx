@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+
+import { MotionRoot } from "@/components/motion";
+
 import "./globals.css";
 
 // Self-hosted so that every device shows the same characters. This cut of Inter
@@ -35,8 +38,8 @@ export const viewport: Viewport = { themeColor: "#2540f0" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${schibsted.variable} ${stixMath.variable}`}>
-      <body>{children}</body>
+    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${schibsted.variable} ${stixMath.variable}`}>
+      <body><MotionRoot>{children}</MotionRoot></body>
     </html>
   );
 }

@@ -1,11 +1,12 @@
 import { Plus } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 
 import { EVERYONE, PeopleTable, PeopleToolbar, usePeople, type PeopleQuery } from "@/components/platform/people";
 import { formatDay, type Change, type LinkOffer } from "@/components/platform/shared";
 import { Dialog, Empty, Person } from "@/components/ui";
 import { messageOf, request } from "@/lib/request";
-import type { OrganizationSummary, PlatformTeacher, StaffSummary } from "@/lib/types";
+import type { OrganizationSummary, PlatformTeacher, SignInLink, StaffSummary } from "@/lib/types";
 
 const STATUSES = [
   { value: "", label: "Everyone with access" },
@@ -56,8 +57,8 @@ export default function TeachersView({ accounts, onChange, onLink, onQuery, onSi
           )}
         </PeopleTable>
       </section>
-      {adding && <AddTeacher accounts={accounts} onChange={onChange} onClose={() => setAdding(false)} onLink={(offer) => { setAdding(false); onLink(offer); }} orgId={query.org} />}
-      {open && <ManageTeacher key={open.id} onChange={onChange} onClose={() => setOpen(null)} onLink={(offer) => { setOpen(null); onLink(offer); }} person={open} />}
+      <AnimatePresence>{adding && <AddTeacher accounts={accounts} onChange={onChange} onClose={() => setAdding(false)} onLink={(offer) => { setAdding(false); onLink(offer); }} orgId={query.org} />}</AnimatePresence>
+      <AnimatePresence>{open && <ManageTeacher key={open.id} onChange={onChange} onClose={() => setOpen(null)} onLink={(offer) => { setOpen(null); onLink(offer); }} person={open} />}</AnimatePresence>
     </>
   );
 }
@@ -80,8 +81,8 @@ function AddTeacher({ accounts, onChange, onClose, onLink, orgId }: { accounts: 
     setSaving(true);
     setError("");
     try {
-      const { teacher, token } = await onChange(() => request<{ teacher: StaffSummary; token: string }>("/api/platform/teachers", "POST", values));
-      onLink({ person: teacher.name, organization: accounts.find((item) => item.id === values.orgId)?.name ?? "", token, fresh: true });
+      const { teacher, ...link } = await onChange(() => request<{ teacher: StaffSummary } & SignInLink>("/api/platform/teachers", "POST", values));
+      onLink({ ...link, person: teacher.name, email: teacher.email, organization: accounts.find((item) => item.id === values.orgId)?.name ?? "", fresh: true });
     } catch (reason) {
       setError(messageOf(reason));
       setSaving(false);
@@ -119,8 +120,8 @@ function ManageTeacher({ onChange, onClose, onLink, person }: { onChange: Change
     }
   };
   const getLink = () => run(async () => {
-    const { token } = await onChange(() => request<{ token: string }>(`${url}/link`, "POST"));
-    onLink({ person: person.name, organization: person.organization, token, fresh: false });
+    const link = await onChange(() => request<SignInLink>(`${url}/link`, "POST"));
+    onLink({ ...link, person: person.name, email: person.email, organization: person.organization, fresh: false });
   });
   return (
     <Dialog description={person.email} onClose={onClose} title={person.name} wide>

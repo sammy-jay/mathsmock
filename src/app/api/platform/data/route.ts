@@ -1,6 +1,8 @@
 import { route } from "@/lib/server/http";
+import { mailReady } from "@/lib/server/config";
+import { platformSettings } from "@/lib/server/platform";
 import { requirePlatformOwner } from "@/lib/server/session";
-import type { AccessRequest, Attempt, ClassGroup, Organization, PlatformData, Staff } from "@/lib/types";
+import type { AccessRequest, Attempt, ClassGroup, Invoice, Organization, PlatformData, Staff } from "@/lib/types";
 
 const WEEKS = 8;
 const WEEK_MS = 7 * 86_400_000;
@@ -20,7 +22,7 @@ export const GET = route(async () => {
     return new Map(rows.map((row) => [row._id, row]));
   };
   const earlier = { orgId: { $exists: false } };
-  const [organizations, owners, classes, requests, students, teachers, exams, finished, lately, sittingNow, attempts, questions, names] = await Promise.all([
+  const [organizations, owners, classes, requests, students, teachers, exams, finished, lately, sittingNow, attempts, questions, names, invoices, { plans }] = await Promise.all([
     c.organizations.find().project<Organization>({ _id: 0 }).sort({ createdAt: -1 }).toArray(),
     c.staff.find({ role: "owner", status: { $ne: "removed" } }).project<Staff>({ _id: 0, id: 1, orgId: 1, name: 1, email: 1, status: 1 }).toArray(),
     c.classes.find().project<ClassGroup>({ _id: 0, id: 1, orgId: 1, name: 1 }).sort({ name: 1 }).toArray(),
@@ -38,11 +40,13 @@ export const GET = route(async () => {
     c.attempts.countDocuments(earlier),
     c.questions.countDocuments({ ...earlier, id: /^USR-/ }),
     c.db.collection<Attempt>("attempts").distinct("studentName", earlier),
+    c.invoices.find().project<Invoice>({ _id: 0 }).sort({ createdAt: -1 }).limit(500).toArray(),
+    platformSettings(c),
   ]);
   const sum = (rows: typeof lately) => rows.reduce((total, row) => total + row.count, 0);
   const data: PlatformData = {
-    organizations: organizations.map(({ id, name, kind, code, status, studentLimit, createdAt }) => ({
-      id, name, kind, code, status, studentLimit, createdAt,
+    organizations: organizations.map(({ id, name, kind, code, status, studentLimit, createdAt, paidUntil }) => ({
+      id, name, kind, code, status, studentLimit, createdAt, paidUntil,
       students: students.get(id)?.count ?? 0,
       teachers: teachers.get(id)?.count ?? 0,
       exams: exams.get(id)?.count ?? 0,
@@ -53,6 +57,9 @@ export const GET = route(async () => {
       owners: owners.filter((owner) => owner.orgId === id).map((owner) => ({ id: owner.id, name: owner.name, email: owner.email, status: owner.status })),
     })),
     requests,
+    invoices,
+    plans,
+    email: mailReady(),
     sittingNow,
     weeks: starts.map((from, index) => ({ from, finished: sum(lately.filter((row) => row._id.week === index + 1)) })),
     earlier: { attempts, questions, students: new Set(names.map((name) => name.trim().toLowerCase())).size },

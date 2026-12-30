@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 
+import { Count } from "@/components/motion";
 import type { Preset } from "@/components/student/PracticeView";
 import { ColumnChart, Empty, Ring, TopicBars } from "@/components/ui";
 import { averageOf, formatDate, percentOf, plural, topicScores } from "@/lib/exam";
 import { topicToWorkOn } from "@/lib/insights";
+import { inScope } from "@/lib/levels";
 import { topicsIn } from "@/lib/subjects";
-import type { Attempt, Question } from "@/lib/types";
+import type { Attempt, BankItem, Level } from "@/lib/types";
 
 const SHOWN_EXAMS = 12;
 
-export default function ProgressView({ attempts, bank, onPractise }: { attempts: Attempt[]; bank: Question[]; onPractise?: (topic?: Preset) => void }) {
+export default function ProgressView({ attempts, bank, levels, onPractise }: { attempts: Attempt[]; bank: BankItem[]; levels: Level[]; onPractise?: (topic?: Preset) => void }) {
   const subjects = [...new Set(attempts.map((attempt) => attempt.subject))];
   const [picked, setPicked] = useState(subjects[0]);
   const subject = subjects.includes(picked) ? picked : subjects[0];
@@ -38,6 +40,8 @@ export default function ProgressView({ attempts, bank, onPractise }: { attempts:
   const seen = new Set(own.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId))).size;
   const recent = scored.slice(0, SHOWN_EXAMS).reverse();
   const focus = topicToWorkOn(own, bank);
+  // Topics of the student’s own year. Any others appear once they have been tried.
+  const topics = topicsIn(levels.length ? bank.filter((question) => levels.some((level) => inScope(question, level))) : [], subject);
   const firstNumber = scored.length - recent.length + 1;
 
   return (
@@ -64,9 +68,9 @@ export default function ProgressView({ attempts, bank, onPractise }: { attempts:
         {average !== null && <div className="hero-card progress-ring"><Ring percent={average} size={150} /><p>Average in {subject}</p></div>}
       </section>
       <div className="stats">
-        <div className="stat"><span>Exams finished</span><strong className="num">{own.length}</strong>{waiting + held > 0 && <small>{[waiting && `${waiting} waiting for marks`, held && `${held} not released yet`].filter(Boolean).join(", ")}</small>}</div>
-        <div className="stat"><span>Best score</span><strong className="num">{scores.length ? `${Math.max(...scores)}%` : "–"}</strong></div>
-        <div className="stat"><span>Questions seen</span><strong className="num">{seen}</strong></div>
+        <div className="stat"><span>Exams finished</span><strong className="num"><Count value={own.length} /></strong>{waiting + held > 0 && <small>{[waiting && `${waiting} waiting for marks`, held && `${held} not released yet`].filter(Boolean).join(", ")}</small>}</div>
+        <div className="stat"><span>Best score</span><strong className="num">{scores.length ? <Count suffix="%" value={Math.max(...scores)} /> : "–"}</strong></div>
+        <div className="stat"><span>Questions seen</span><strong className="num"><Count value={seen} /></strong></div>
       </div>
       <div className="stack">
         <section className="panel">
@@ -91,7 +95,7 @@ export default function ProgressView({ attempts, bank, onPractise }: { attempts:
         </section>
         <section className="panel">
           <div className="panel-head"><h2>Topics</h2></div>
-          <TopicBars columns scores={topicScores(own, topicsIn(bank, subject))} />
+          <TopicBars columns scores={topicScores(own, topics)} />
         </section>
       </div>
     </>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" width="560" height="360" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#12142b">
+<rect width="560" height="360" fill="#fff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#12142b"/></marker></defs>
+<path d="M90,300L450,300L450,30Z" fill="#e6eaff" stroke="#12142b" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M426 300V276H450" fill="none" stroke="#12142b" stroke-width="2"/><path d="M150 300A60 60 0 0 0 138 264" fill="none" stroke="#2540f0" stroke-width="2.5"/>
+<text x="66" y="308" text-anchor="middle" font-weight="700">A</text><text x="474" y="308" text-anchor="middle" font-weight="700">B</text><text x="474" y="38" text-anchor="middle" font-weight="700">C</text><text x="172" y="286" text-anchor="middle" fill="#2540f0" font-size="24">θ</text><text x="270" y="332" text-anchor="middle" >8 cm</text><text x="490" y="172" text-anchor="middle" >6 cm</text>
+</svg>

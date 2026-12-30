@@ -1,7 +1,9 @@
+import { levelOf } from "@/lib/levels";
 import { contactsFor } from "@/lib/server/contacts";
 import { route } from "@/lib/server/http";
 import { requireStudent } from "@/lib/server/session";
 import { attemptForStudent } from "@/lib/server/student-view";
+import { subjectName, withSubjectName } from "@/lib/subjects";
 import type { Attempt, ClassGroup, Exam, Staff, StudentData, StudentExam, TeacherMessage } from "@/lib/types";
 
 export const GET = route(async () => {
@@ -9,13 +11,15 @@ export const GET = route(async () => {
   const { c, org, student } = context;
   const plain = { _id: 0 } as const;
   const now = new Date();
-  const [classes, exams, attempts, messages, contacts] = await Promise.all([
+  const [classes, storedExams, attempts, messages, contacts] = await Promise.all([
     c.classes.find({ orgId: org.id, id: { $in: student.classIds } }).project<ClassGroup>(plain).sort({ name: 1 }).toArray(),
     c.exams.find({ orgId: org.id, status: "published", classIds: { $in: student.classIds } }).project<Exam>(plain).sort({ opensAt: 1 }).toArray(),
     c.attempts.find({ orgId: org.id, studentId: student.id, voided: { $ne: true } }).project<Attempt>(plain).sort({ createdAt: -1 }).limit(200).toArray(),
     c.messages.find({ orgId: org.id, studentId: student.id }).project<TeacherMessage>(plain).sort({ createdAt: 1 }).limit(500).toArray(),
     contactsFor(context),
   ]);
+
+  const exams = storedExams.map(withSubjectName);
 
   // An exam already sat keeps its rules after the student moves to another class.
   const known = new Map(exams.map((exam) => [exam.id, exam]));
@@ -48,11 +52,12 @@ export const GET = route(async () => {
     student: { id: student.id, name: student.name, loginId: student.loginId },
     organization: { name: org.name, kind: org.kind, settings: org.settings },
     classes: classes.map((item) => item.name),
+    levels: [...new Set(classes.flatMap((item) => levelOf(item) ?? []))].sort(),
     exams: list,
     attempts: attempts
       .filter((attempt) => attempt.status === "completed")
       .map((attempt) => attemptForStudent(attempt, org.settings.showSolutions, attempt.examId ? known.get(attempt.examId) : undefined, now)),
-    unfinished: practice?.endsAt ? { id: practice.id, subject: practice.subject, endsAt: practice.endsAt } : null,
+    unfinished: practice?.endsAt ? { id: practice.id, subject: subjectName(practice.subject), endsAt: practice.endsAt } : null,
     contacts,
     messages,
   };

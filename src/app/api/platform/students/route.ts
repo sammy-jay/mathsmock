@@ -1,7 +1,8 @@
 import type { Filter } from "mongodb";
 
-import { createStudents, issuePins, readNames, requireSeats, studentSummary } from "@/lib/server/accounts";
+import { createStudents, issuePins, readNewStudents, requireSeats, studentSummary } from "@/lib/server/accounts";
 import { badRequest, readBody, route, text } from "@/lib/server/http";
+import { sendLogins } from "@/lib/server/invites";
 import { AWAY_DAYS, organizationNames, readQuery, requireOrganization, searchFilter } from "@/lib/server/people";
 import { requirePlatformOwner } from "@/lib/server/session";
 import type { ClassGroup, PeoplePage, PlatformStudent, Student } from "@/lib/types";
@@ -52,10 +53,11 @@ export const POST = route(async (request) => {
   const c = await requirePlatformOwner();
   const body = await readBody(request);
   const organization = await requireOrganization(c, text(body.orgId, "Account", 100));
-  const names = readNames(body.names);
+  const people = readNewStudents(body.names);
   const classId = text(body.classId, "Class", 100, { optional: true });
   if (classId && !(await c.classes.findOne({ id: classId, orgId: organization.id }))) throw badRequest("Choose a class in this account.");
-  await requireSeats(c, organization, names.length, "Raise its student limit first.");
-  const students = await createStudents(c, organization, names, classId ? [classId] : []);
-  return Response.json({ credentials: await issuePins(c, students) }, { status: 201 });
+  await requireSeats(c, organization, people.length, "Raise its student limit first.");
+  const students = await createStudents(c, organization, people, classId ? [classId] : []);
+  const credentials = await issuePins(c, students);
+  return Response.json({ credentials, emailed: body.emailLogins === true ? await sendLogins(credentials, organization) : 0 }, { status: 201 });
 });

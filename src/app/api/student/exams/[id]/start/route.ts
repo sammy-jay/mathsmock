@@ -3,6 +3,7 @@ import { questionsById } from "@/lib/server/bank";
 import { HttpError, notFound, route } from "@/lib/server/http";
 import { requireStudent } from "@/lib/server/session";
 import { newAttempt, sittingFor } from "@/lib/server/sittings";
+import { subjectName } from "@/lib/subjects";
 
 /** Starts a set exam. The class, the dates and the single sitting are all enforced here. */
 export const POST = route(async (_request, params: { params: Promise<{ id: string }> }) => {
@@ -17,7 +18,7 @@ export const POST = route(async (_request, params: { params: Promise<{ id: strin
 
   const questions = await questionsById(c, org, exam.questionIds);
   const attempt = newAttempt(context, exam.shuffleQuestions ? shuffle(questions) : questions, {
-    subject: exam.subject,
+    subject: subjectName(exam.subject),
     seconds: exam.durationMinutes * 60,
     closesAt: exam.closesAt,
     shuffleOptions: exam.shuffleOptions,

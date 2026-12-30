@@ -1,4 +1,4 @@
-import { typeOf } from "@/lib/subjects";
+import { typeOf, withSubjectName } from "@/lib/subjects";
 import type { Attempt, Exam, Question, QuestionSnapshot } from "@/lib/types";
 
 /** A question a student may see before submitting: no answer key, no mark scheme. */
@@ -16,7 +16,7 @@ export function withoutAnswers<T extends Question | QuestionSnapshot>(question: 
  * solutions off the key is replaced by a right/wrong flag per answer.
  */
 export function attemptForStudent(attempt: Attempt, showSolutions: boolean, exam: Exam | undefined, now: Date): Attempt {
-  const visible: Attempt = { ...attempt };
+  const visible: Attempt = { ...withSubjectName(attempt) };
   delete visible.optionOrders;
   delete visible.sitting;
   delete visible.orgId;

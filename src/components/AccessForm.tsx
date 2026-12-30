@@ -67,6 +67,7 @@ export default function AccessForm() {
           <div className="field"><label htmlFor="a-note">Anything we should know? (optional)</label><textarea className="input" id="a-note" maxLength={1000} name="note" rows={3} /></div>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="btn btn-primary btn-large btn-wide" disabled={sending} type="submit">{sending ? "Sending…" : "Send request"}</button>
+          <p className="hint">We use these details to reply to you and set up your account. Read our <Link className="link" href="/privacy">privacy policy</Link>.</p>
         </form>
       )}
     </Entry>

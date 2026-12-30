@@ -1,5 +1,6 @@
 import { notFound } from "@/lib/server/http";
 import { attemptScope, type StaffContext } from "@/lib/server/session";
+import { withSubjectName } from "@/lib/subjects";
 import type { Attempt } from "@/lib/types";
 
 export async function findAttempt(context: StaffContext, id: string, status?: Attempt["status"]): Promise<Attempt> {
@@ -8,5 +9,5 @@ export async function findAttempt(context: StaffContext, id: string, status?: At
     { projection: { _id: 0 } },
   );
   if (!attempt) throw notFound("Exam attempt not found.");
-  return attempt;
+  return withSubjectName(attempt);
 }

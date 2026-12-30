@@ -1,8 +1,10 @@
 "use client";
 
 import { ChartNoAxesColumn, Clock3, FileText, Inbox, LogOut, PenLine } from "lucide-react";
+import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 
+import { Page, Pill } from "@/components/motion";
 import SignIn from "@/components/SignIn";
 import ExamResult from "@/components/student/ExamResult";
 import ExamRoom, { type FinishReason, type Submission } from "@/components/student/ExamRoom";
@@ -11,11 +13,11 @@ import HistoryView from "@/components/student/HistoryView";
 import InboxView from "@/components/student/InboxView";
 import PracticeView, { type ExamChoice, type Preset } from "@/components/student/PracticeView";
 import ProgressView from "@/components/student/ProgressView";
-import { Avatar, Brand, Notice, type NoticeState } from "@/components/ui";
-import { drawQuestions } from "@/lib/exam";
+import { Avatar, Brand, Loader, Notice, Skeleton, Toast, type NoticeState } from "@/components/ui";
+import { drawQuestions, seenIn } from "@/lib/exam";
 import { useHashTab } from "@/lib/hooks/use-hash-tab";
 import { messageOf, request, RequestError } from "@/lib/request";
-import type { Attempt, Question, Sitting, StudentData, TeacherMessage } from "@/lib/types";
+import type { Attempt, BankItem, Sitting, StudentData, TeacherMessage } from "@/lib/types";
 
 const REFRESH_MS = 30000;
 const TABS = [
@@ -58,7 +60,7 @@ function writeUnsent(studentId: string, unsent: Unsent | null) {
 export default function StudentApp() {
   const [data, setData] = useState<StudentData | null>(null);
   const [signedOut, setSignedOut] = useState(false);
-  const [bank, setBank] = useState<Question[] | null>(null);
+  const [bank, setBank] = useState<BankItem[] | null>(null);
   const [tab, setTab] = useHashTab(TAB_IDS, "exams");
   const [stage, setStage] = useState<Stage>({ name: "home" });
   const [preset, setPreset] = useState<Preset | undefined>();
@@ -86,7 +88,7 @@ export default function StudentApp() {
       setNotice(null);
       const unsent = readUnsent(student.id);
       if (unsent) setStage({ name: "unsent", unsent, error: "This exam was finished but never reached your teacher.", rejected: false });
-      setBank((await request<{ questions: Question[] }>("/api/student/questions")).questions);
+      setBank((await request<{ questions: BankItem[] }>("/api/student/questions")).questions);
     } catch (error) {
       failed(error);
     }
@@ -216,9 +218,10 @@ export default function StudentApp() {
     );
   }
   if (!data) {
+    if (!notice) return <Loader label="Loading…" />;
     return (
       <div className="screen-loader" role="status">
-        {notice ? <div className="entry-card"><p>{notice.text}</p><button className="btn btn-primary" onClick={() => { setNotice(null); void open(); }} type="button">Try again</button></div> : "Loading…"}
+        <div className="entry-card"><p>{notice.text}</p><button className="btn btn-primary" onClick={() => { setNotice(null); void open(); }} type="button">Try again</button></div>
       </div>
     );
   }
@@ -228,8 +231,8 @@ export default function StudentApp() {
   const toPractice = settings.practiceEnabled ? (topic?: Preset) => { setPreset(topic); goHome("practice"); } : undefined;
 
   if (stage.name === "exam") return <ExamRoom key={stage.sitting.attemptId} notice={examNotice} onFinish={finish} sitting={stage.sitting} />;
-  if (stage.name === "opening") return <div className="screen-loader" role="status">Opening your exam…</div>;
-  if (stage.name === "sending") return <div className="screen-loader" role="status">Submitting your exam…</div>;
+  if (stage.name === "opening") return <Loader label="Opening your exam…" />;
+  if (stage.name === "sending") return <Loader label="Submitting your exam…" />;
   if (stage.name === "unsent") {
     return (
       <UnsentExam
@@ -248,44 +251,46 @@ export default function StudentApp() {
   const tabs = TABS.filter(({ id }) => id !== "practice" || settings.practiceEnabled);
   const shown = tabs.some(({ id }) => id === tab) ? tab : "exams";
   const start = ({ count, pool }: ExamChoice) =>
-    void enter("/api/student/practice", settings.fullscreenRequired, { questionIds: drawQuestions(pool, count).map((question) => question.id) });
+    void enter("/api/student/practice", settings.fullscreenRequired, { questionIds: drawQuestions(pool, count, seenIn(attempts)).map((question) => question.id) });
   const review = (attempt: Attempt) => setStage({ name: "result", attempt });
   return (
     <div className="student">
       <header className="student-bar">
         <Brand href="/student" />
-        <nav aria-label="Student">
+        <motion.nav aria-label="Student" layoutRoot>
           {tabs.map(({ id, label, icon: Icon }) => (
             <button aria-current={shown === id ? "page" : undefined} key={id} onClick={() => { setPreset(undefined); setTab(id); }} type="button">
-              <Icon aria-hidden="true" size={20} /><span>{label}</span>
+              {shown === id && <Pill group="student-nav" />}<Icon aria-hidden="true" size={20} /><span>{label}</span>
               {id === "inbox" && unread > 0 && <span className="count">{unread}<span className="sr-only"> unread</span></span>}
             </button>
           ))}
-        </nav>
+        </motion.nav>
         <div className="student-who">
           <Avatar name={student.name} /><strong>{student.name}</strong>
           <button aria-label="Sign out" className="btn-icon" onClick={() => void signOut()} title="Sign out" type="button"><LogOut size={20} /></button>
         </div>
       </header>
       <main className="student-main">
-        <Notice notice={notice} onDismiss={() => setNotice(null)} />
-        {shown === "exams" && (
-          <ExamsView
-            bank={bank ?? []}
-            data={data}
-            onInbox={() => setTab("inbox")}
-            onOpen={review}
-            onPractise={toPractice}
-            onResume={(id, fullscreen) => void enter(`/api/student/attempts/${id}/resume`, fullscreen)}
-            onStart={(exam) => void enter(`/api/student/exams/${exam.id}/start`, exam.fullscreenRequired)}
-          />
-        )}
-        {shown === "practice" && (bank
-          ? <PracticeView attempts={attempts} bank={bank} key={preset ? `${preset.subject}/${preset.topic}` : "any"} preset={preset} onStart={start} settings={settings} studentName={student.name} />
-          : <p className="hint" role="status">Loading questions…</p>)}
-        {shown === "progress" && <ProgressView attempts={attempts} bank={bank ?? []} onPractise={toPractice} />}
-        {shown === "history" && <HistoryView attempts={attempts} onOpen={review} onPractise={toPractice} />}
-        {shown === "inbox" && <InboxView data={data} onRead={markRead} onSend={sendMessage} />}
+        <Toast notice={notice} onDismiss={() => setNotice(null)} />
+        <Page key={shown}>
+          {shown === "exams" && (
+            <ExamsView
+              bank={bank ?? []}
+              data={data}
+              onInbox={() => setTab("inbox")}
+              onOpen={review}
+              onPractise={toPractice}
+              onResume={(id, fullscreen) => void enter(`/api/student/attempts/${id}/resume`, fullscreen)}
+              onStart={(exam) => void enter(`/api/student/exams/${exam.id}/start`, exam.fullscreenRequired)}
+            />
+          )}
+          {shown === "practice" && (bank
+            ? <PracticeView attempts={attempts} bank={bank} levels={data.levels} key={preset ? `${preset.subject}/${preset.topic}` : "any"} preset={preset} onStart={start} settings={settings} studentName={student.name} />
+            : <Skeleton label="Loading questions…" />)}
+          {shown === "progress" && <ProgressView attempts={attempts} bank={bank ?? []} levels={data.levels} onPractise={toPractice} />}
+          {shown === "history" && <HistoryView attempts={attempts} onOpen={review} onPractise={toPractice} />}
+          {shown === "inbox" && <InboxView data={data} onRead={markRead} onSend={sendMessage} />}
+        </Page>
       </main>
     </div>
   );

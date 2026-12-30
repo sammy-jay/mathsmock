@@ -1,8 +1,10 @@
 "use client";
 
 import { LogOut, Menu, Search, type LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { Pill } from "@/components/motion";
 import { Avatar, Brand, Dialog } from "@/components/ui";
 
 export type ShellItem<T extends string> = {
@@ -49,23 +51,23 @@ export default function Shell<T extends string>({ children, current, dock, home,
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onSearch]);
 
-  const link = (item: ShellItem<T>) => (
+  const link = (item: ShellItem<T>, pill = false) => (
     <button aria-current={current === item.id ? "page" : undefined} className="shell-link" key={item.id} onClick={() => { setMenu(false); onSelect(item.id); }} type="button">
-      <item.icon aria-hidden="true" size={20} /><span>{item.label}</span><Badge item={item} />
+      {pill && current === item.id && <Pill group="shell-side" />}<item.icon aria-hidden="true" size={20} /><span>{item.label}</span><Badge item={item} />
     </button>
   );
   const signOut = <button className="shell-link" onClick={onSignOut} type="button"><LogOut aria-hidden="true" size={20} /><span>Sign out</span></button>;
 
   return (
     <div className="shell">
-      <aside className="shell-side">
+      <motion.aside className="shell-side" layoutScroll>
         <Brand href={home} />
         {place && <p className="shell-org">{place}</p>}
-        <nav aria-label="Dashboard" className="shell-nav">
-          {items.map((item) => <div key={item.id}>{item.group && <h2>{item.group}</h2>}{link(item)}</div>)}
-        </nav>
+        <motion.nav aria-label="Dashboard" className="shell-nav" layoutRoot>
+          {items.map((item) => <div key={item.id}>{item.group && <h2>{item.group}</h2>}{link(item, true)}</div>)}
+        </motion.nav>
         <div className="shell-foot">{signOut}</div>
-      </aside>
+      </motion.aside>
       <main className="shell-main">
         <div className="shell-top">
           <Brand href={home} />
@@ -74,21 +76,21 @@ export default function Shell<T extends string>({ children, current, dock, home,
         </div>
         {children}
       </main>
-      <nav aria-label="Main pages" className="shell-dock">
+      <motion.nav aria-label="Main pages" className="shell-dock" layoutRoot>
         {docked.map((item) => (
           <button aria-current={current === item.id ? "page" : undefined} key={item.id} onClick={() => onSelect(item.id)} type="button">
-            <item.icon aria-hidden="true" size={21} />{item.label}<Badge item={item} />
+            {current === item.id && <Pill group="shell-dock" />}<item.icon aria-hidden="true" size={21} />{item.label}<Badge item={item} />
           </button>
         ))}
         <button aria-current={elsewhere.some((item) => item.id === current) ? "true" : undefined} onClick={() => setMenu(true)} type="button">
-          <Menu aria-hidden="true" size={21} />More{elsewhere.some((item) => item.badge) && <span className="count"><span className="sr-only">Something new</span></span>}
+          {elsewhere.some((item) => item.id === current) && <Pill group="shell-dock" />}<Menu aria-hidden="true" size={21} />More{elsewhere.some((item) => item.badge) && <span className="count"><span className="sr-only">Something new</span></span>}
         </button>
-      </nav>
-      {menu && (
+      </motion.nav>
+      <AnimatePresence>{menu && (
         <Dialog description={person} onClose={() => setMenu(false)} title={place ?? "Menu"}>
-          <nav aria-label="All pages" className="menu-list">{items.map(link)}{signOut}</nav>
+          <nav aria-label="All pages" className="menu-list">{items.map((item) => link(item))}{signOut}</nav>
         </Dialog>
-      )}
+      )}</AnimatePresence>
     </div>
   );
 }

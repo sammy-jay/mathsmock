@@ -21,7 +21,7 @@ export function CopyButton({ label = "Copy link", text }: { label?: string; text
   );
 }
 
-/** A link to pass on by hand. MathsMock does not send email. */
+/** A link to pass on by hand. */
 export default function ShareLink({ label, message, url }: { label: string; message: string; url: string }) {
   return (
     <div className="share">
@@ -35,5 +35,9 @@ export default function ShareLink({ label, message, url }: { label: string; mess
     </div>
   );
 }
+
+/** What to say about a new sign-in link, which is only emailed when the server can send email. */
+export const linkNote = (email: string, emailed: boolean): string =>
+  `${emailed ? `We’ve emailed it to ${email}. You can pass it on yourself as well.` : "Pass it on yourself, as it hasn’t been emailed."} It works once and lasts 7 days.`;
 
 export const joinUrl = (token: string) => `${window.location.origin}/join#${token}`;

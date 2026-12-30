@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" width="600" height="380" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#12142b">
+<rect width="600" height="380" fill="#fff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#12142b"/></marker></defs>
+<path d="M90 160V70H190M270 70H350M430 70H510V310H330M270 310H90V200" fill="none" stroke="#12142b" stroke-width="2.5"/>
+<rect x="190" y="54" width="80" height="32" fill="#e6eaff" stroke="#12142b" stroke-width="2.5"/><rect x="350" y="54" width="80" height="32" fill="#e6eaff" stroke="#12142b" stroke-width="2.5"/>
+<path d="M60 160L120 160" fill="none" stroke="#12142b" stroke-width="2.5" /><path d="M76 200H104" stroke="#12142b" stroke-width="6"/><circle cx="300" cy="310" r="30" fill="#fff" stroke="#12142b" stroke-width="2.5"/>
+<text x="300" y="317" text-anchor="middle" font-weight="700">A</text><text x="230" y="40" text-anchor="middle" >2 Ω</text><text x="390" y="40" text-anchor="middle" >4 Ω</text><text x="156" y="187" text-anchor="middle" >12 V</text><text x="126" y="154" font-size="18">+</text>
+</svg>

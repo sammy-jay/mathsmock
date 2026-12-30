@@ -1,4 +1,5 @@
 import { requireSeats } from "@/lib/server/accounts";
+import { eraseStudent } from "@/lib/server/erase";
 import { notFound, oneOf, readBody, route } from "@/lib/server/http";
 import { requireOrganization } from "@/lib/server/people";
 import { requirePlatformOwner, revokeSessions } from "@/lib/server/session";
@@ -15,5 +16,14 @@ export const PATCH = route(async (request, context: { params: Promise<{ id: stri
   }
   await c.students.updateOne({ id }, { $set: { status } });
   if (status === "removed") await revokeSessions(c, id);
+  return Response.json({ ok: true });
+});
+
+/** Deletes a removed student and everything they did, when a family asks for that. */
+export const DELETE = route(async (_request, context: { params: Promise<{ id: string }> }) => {
+  const c = await requirePlatformOwner();
+  const student = await c.students.findOne({ id: (await context.params).id, status: "removed" });
+  if (!student) throw notFound("Remove this student first.");
+  await eraseStudent(c, student);
   return Response.json({ ok: true });
 });

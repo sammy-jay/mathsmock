@@ -14,6 +14,7 @@ export default function JoinForm() {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [problem, setProblem] = useState("");
   const [error, setError] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // The token sits after the #, which browsers never send to a server or a log.
@@ -40,7 +41,7 @@ export default function JoinForm() {
     setError("");
     setSaving(true);
     try {
-      await request("/api/join", "POST", { token: window.location.hash.slice(1), password: form.get("password") });
+      await request("/api/join", "POST", { token: window.location.hash.slice(1), password: form.get("password"), agreed });
       router.replace("/staff");
     } catch (reason) {
       setError(messageOf(reason));
@@ -61,6 +62,9 @@ export default function JoinForm() {
           <div className="field"><label htmlFor="join-email">Email you’ll sign in with</label><input autoComplete="username" className="input" id="join-email" readOnly value={invite.email} /></div>
           <div className="field"><label htmlFor="join-password">Password</label><input autoComplete="new-password" autoFocus className="input" id="join-password" maxLength={200} minLength={10} name="password" required type="password" /><small>At least 10 characters.</small></div>
           <div className="field"><label htmlFor="join-again">Password again</label><input autoComplete="new-password" className="input" id="join-again" maxLength={200} name="again" required type="password" /></div>
+          {!invite.returning && (
+            <label className="check check-agree"><input checked={agreed} onChange={(event) => setAgreed(event.target.checked)} required type="checkbox" /><span>I agree to the <Link className="link" href="/terms" target="_blank">terms</Link> and have read the <Link className="link" href="/privacy" target="_blank">privacy policy</Link>.</span></label>
+          )}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="btn btn-primary btn-large btn-wide" disabled={saving} type="submit">{saving ? "Saving…" : "Save and sign in"}</button>
         </form>

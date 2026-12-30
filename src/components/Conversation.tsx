@@ -1,8 +1,10 @@
 "use client";
 
 import { SendHorizontal } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
+import { SPRING } from "@/components/motion";
 import { formatDate } from "@/lib/exam";
 import type { TeacherMessage } from "@/lib/types";
 
@@ -42,12 +44,12 @@ export default function Conversation({
   return (
     <div className="conversation">
       <div className="conversation-list" ref={list}>
-        {messages.length ? messages.map((message) => (
-          <article className={`message ${message.sender === self ? "message-own" : ""}`} key={message.id}>
+        {messages.length ? <AnimatePresence initial={false}>{messages.map((message) => (
+          <motion.article animate={{ opacity: 1, y: 0, scale: 1 }} className={`message ${message.sender === self ? "message-own" : ""}`} initial={{ opacity: 0, y: 18, scale: 0.96 }} key={message.id} transition={SPRING}>
             <p>{message.message}</p>
             <small>{message.sender === self ? "You" : otherName} · {formatDate(message.createdAt)}</small>
-          </article>
-        )) : <p className="hint conversation-empty">{emptyText}</p>}
+          </motion.article>
+        ))}</AnimatePresence> : <p className="hint conversation-empty">{emptyText}</p>}
       </div>
       {!canSend ? <p className="hint conversation-closed">You can’t write to {otherName} any more.</p> : <form className="conversation-form" onSubmit={send}>
         <label className="sr-only" htmlFor="message-draft">Message</label>

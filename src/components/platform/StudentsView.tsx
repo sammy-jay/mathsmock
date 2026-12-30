@@ -1,12 +1,15 @@
 import { Plus } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 
 import { EVERYONE, PeopleTable, PeopleToolbar, usePeople, type PeopleQuery } from "@/components/platform/people";
 import { formatDay, type Change } from "@/components/platform/shared";
+import EmailLogins from "@/components/EmailLogins";
 import Credentials from "@/components/staff/Credentials";
 import { Dialog, Empty, Person } from "@/components/ui";
 import { plural } from "@/lib/exam";
 import { messageOf, request } from "@/lib/request";
+import { readRoster } from "@/lib/roster";
 import type { Credential, OrganizationSummary, PlatformStudent } from "@/lib/types";
 
 const BATCH = 100;
@@ -18,10 +21,11 @@ const STATUSES = [
   { value: "removed", label: "Removed" },
 ];
 
-type Issued = { credentials: Credential[]; organization: string };
+type Issued = { credentials: Credential[]; emailed?: number; organization: string };
 
-export default function StudentsView({ accounts, onChange, onQuery, onSignedOut, query, version }: {
+export default function StudentsView({ accounts, email, onChange, onQuery, onSignedOut, query, version }: {
   accounts: OrganizationSummary[];
+  email: boolean;
   onChange: Change;
   onQuery: (query: PeopleQuery) => void;
   onSignedOut: () => void;
@@ -61,27 +65,29 @@ export default function StudentsView({ accounts, onChange, onQuery, onSignedOut,
           )}
         </PeopleTable>
       </section>
-      {adding && <AddStudents accounts={accounts} onChange={onChange} onClose={() => setAdding(false)} onIssued={(next) => { setAdding(false); setIssued(next); }} orgId={query.org} />}
-      {open && <ManageStudent key={open.id} onChange={onChange} onClose={() => setOpen(null)} onIssued={(next) => { setOpen(null); setIssued(next); }} student={open} />}
-      {issued && <Credentials credentials={issued.credentials} onClose={() => setIssued(null)} organization={issued.organization} />}
+      <AnimatePresence>{adding && <AddStudents accounts={accounts} email={email} onChange={onChange} onClose={() => setAdding(false)} onIssued={(next) => { setAdding(false); setIssued(next); }} orgId={query.org} />}</AnimatePresence>
+      <AnimatePresence>{open && <ManageStudent key={open.id} onChange={onChange} onClose={() => setOpen(null)} onIssued={(next) => { setOpen(null); setIssued(next); }} student={open} />}</AnimatePresence>
+      <AnimatePresence>{issued && <Credentials credentials={issued.credentials} emailed={issued.emailed} onClose={() => setIssued(null)} organization={issued.organization} />}</AnimatePresence>
     </>
   );
 }
 
-function AddStudents({ accounts, onChange, onClose, onIssued, orgId }: { accounts: OrganizationSummary[]; onChange: Change; onClose: () => void; onIssued: (issued: Issued) => void; orgId: string }) {
+function AddStudents({ accounts, email, onChange, onClose, onIssued, orgId }: { accounts: OrganizationSummary[]; email: boolean; onChange: Change; onClose: () => void; onIssued: (issued: Issued) => void; orgId: string }) {
   const [account, setAccount] = useState(accounts.find((item) => item.id === orgId) ?? accounts[0]);
   const [classId, setClassId] = useState(account.classes[0]?.id ?? "");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const names = text.split(/\r?\n/).map((name) => name.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const [emailLogins, setEmailLogins] = useState(true);
+  const { people: names, unclear } = readRoster(text);
+  const parents = names.filter((person) => person.guardianEmail).length;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const { credentials } = await onChange(() => request<{ credentials: Credential[] }>("/api/platform/students", "POST", { orgId: account.id, classId, names }));
-      onIssued({ credentials, organization: account.name });
+      const { credentials, emailed } = await onChange(() => request<{ credentials: Credential[]; emailed: number }>("/api/platform/students", "POST", { orgId: account.id, classId, names, emailLogins: email && parents > 0 && emailLogins }));
+      onIssued({ credentials, emailed, organization: account.name });
     } catch (reason) {
       setError(messageOf(reason));
       setSaving(false);
@@ -111,12 +117,14 @@ function AddStudents({ accounts, onChange, onClose, onIssued, orgId }: { account
         <div className="field">
           <label htmlFor="ps-names">Full names, one on each line</label>
           <textarea className="input" id="ps-names" onChange={(event) => setText(event.target.value)} placeholder={"Amina Bello\nChidi Okafor"} required rows={8} value={text} />
-          <small>You can paste a column straight from a spreadsheet, up to {BATCH} names at a time.</small>
+          <small>Paste a column from a spreadsheet, up to {BATCH} names at a time. A parent’s email can go after a name.</small>
         </div>
+        {unclear.length > 0 && <p className="hint-warning" role="status">Check {unclear.length === 1 ? "this line" : "these lines"}: {unclear.slice(0, 3).join(" / ")}</p>}
+        <EmailLogins checked={emailLogins} count={parents} enabled={email} onChange={setEmailLogins} />
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button className="btn btn-outline" onClick={onClose} type="button">Cancel</button>
-          <button className="btn btn-primary" disabled={saving || !names.length || names.length > BATCH} type="submit">{saving ? "Adding…" : names.length > BATCH ? `${names.length} is over the limit of ${BATCH}` : `Add ${plural(names.length, "student")}`}</button>
+          <button className="btn btn-primary" disabled={saving || !names.length || names.length > BATCH || unclear.length > 0} type="submit">{saving ? "Adding…" : names.length > BATCH ? `${names.length} is over the limit of ${BATCH}` : `Add ${plural(names.length, "student")}`}</button>
         </div>
       </form>
     </Dialog>
@@ -124,7 +132,7 @@ function AddStudents({ accounts, onChange, onClose, onIssued, orgId }: { account
 }
 
 function ManageStudent({ onChange, onClose, onIssued, student }: { onChange: Change; onClose: () => void; onIssued: (issued: Issued) => void; student: PlatformStudent }) {
-  const [confirming, setConfirming] = useState<"pin" | "remove" | null>(null);
+  const [confirming, setConfirming] = useState<"pin" | "remove" | "erase" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const url = `/api/platform/students/${student.id}`;
@@ -172,11 +180,18 @@ function ManageStudent({ onChange, onClose, onIssued, student }: { onChange: Cha
             </section>
           </>
         ) : (
+          <>
           <section className="form-section">
             <h3>Let {student.name} back in</h3>
             <p>Takes up a place again. Their old student ID and PIN work as before.</p>
             <button className="btn btn-outline" disabled={busy} onClick={() => void setStatus("active", `${student.name} can sign in again.`)} type="button">Restore</button>
           </section>
+          <section className="form-section">
+            <h3>Delete everything about {student.name}</h3>
+            <p>For when a family asks for their child’s records to be deleted. Their name, results, answers and messages all go. This can’t be undone.</p>
+            <button className="btn btn-danger" disabled={busy} onClick={() => confirming === "erase" ? void run(async () => { await onChange(() => request(url, "DELETE"), `Everything about ${student.name} has been deleted.`); onClose(); }) : setConfirming("erase")} type="button">{confirming === "erase" ? "Yes, delete for good" : "Delete for good"}</button>
+          </section>
+          </>
         )}
       </div>
     </Dialog>

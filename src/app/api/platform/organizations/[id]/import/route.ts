@@ -35,7 +35,7 @@ export const POST = route(async (_request, context: { params: Promise<{ id: stri
     if (key && !studentByName.has(key) && !names.has(key)) names.set(key, studentName.trim());
   }
   await requireSeats(c, org, names.size, "Raise its student limit first.");
-  for (const student of await createStudents(c, org, [...names.values()], [])) studentByName.set(nameKey(student.name), student);
+  for (const student of await createStudents(c, org, [...names.values()].map((name) => ({ name })), [])) studentByName.set(nameKey(student.name), student);
 
   const questionById = new Map<string, Question>(bank.map((question) => [question.id, question]));
   if (attempts.length) {

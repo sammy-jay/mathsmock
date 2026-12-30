@@ -1,6 +1,6 @@
 import { isBuiltIn } from "@/lib/server/bank";
 import { flag, HttpError, notFound, readBody, route } from "@/lib/server/http";
-import { readQuestion } from "@/lib/server/questions";
+import { readQuestions } from "@/lib/server/questions";
 import { requireStaff, type StaffContext } from "@/lib/server/session";
 
 type Context = { params: Promise<{ id: string }> };
@@ -38,7 +38,8 @@ export const PUT = route(async (request, params: Context) => {
   const context = await requireStaff();
   const { id } = await params.params;
   const { orgId, createdBy } = await findEditable(context, id);
-  const question = { id, orgId, createdBy, ...readQuestion(await readBody(request)) };
+  const [content] = await readQuestions(context.c, context.org.id, [await readBody(request)]);
+  const question = { id, orgId, createdBy, ...content };
   await context.c.questions.replaceOne({ id, orgId: context.org.id }, question);
   return Response.json({ question });
 });

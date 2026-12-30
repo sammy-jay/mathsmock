@@ -2,24 +2,28 @@ import { randomUUID } from "node:crypto";
 
 import type { Collections } from "@/lib/server/collections";
 import { hashSecret, hashToken, newPin, newToken } from "@/lib/server/crypto";
-import { badRequest, HttpError, notFound, text } from "@/lib/server/http";
+import { badRequest, email, HttpError, notFound, text } from "@/lib/server/http";
 import type { Credential, Organization, Staff, StaffSummary, Student, StudentSummary } from "@/lib/types";
 
 const INVITE_DAYS = 7;
 const ENROL_BATCH = 100;
+/** A link that anyone who can read the email could use is kept short. */
+const RESET_HOURS = 1;
 
 /** A single-use link for setting a password. Any earlier link for this person stops working. */
-export async function createInvite(c: Collections, staff: Pick<Staff, "id" | "orgId">): Promise<string> {
+export async function createInvite(c: Collections, staff: Pick<Staff, "id" | "orgId">, hours = INVITE_DAYS * 24): Promise<string> {
   const token = newToken();
   await c.invites.deleteMany({ staffId: staff.id });
   await c.invites.insertOne({
     tokenHash: hashToken(token),
     staffId: staff.id,
     orgId: staff.orgId,
-    expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
+    expiresAt: new Date(Date.now() + hours * 3_600_000),
   });
   return token;
 }
+
+export const createResetLink = (c: Collections, staff: Pick<Staff, "id" | "orgId">) => createInvite(c, staff, RESET_HOURS);
 
 const isDuplicate = (error: unknown) => error instanceof Error && "code" in error && error.code === 11000;
 
@@ -38,20 +42,17 @@ export async function createStaff(
 }
 
 /** Adds someone to a team. A person who left can be invited back with the same email. */
-export async function inviteStaff(c: Collections, input: Pick<Staff, "orgId" | "name" | "email" | "role">): Promise<{ staff: Staff; token: string }> {
-  const { orgId, name, email, role } = input;
-  const existing = await c.staff.findOne({ email });
+export async function inviteStaff(c: Collections, input: Pick<Staff, "orgId" | "name" | "email" | "role">): Promise<Staff> {
+  const { orgId, name, role } = input;
+  const existing = await c.staff.findOne({ email: input.email });
   if (existing?.orgId === orgId && existing.status !== "removed") {
     throw new HttpError(409, `${existing.name} is already on this team with this email.`);
   }
-  let staff: Staff;
   if (existing?.orgId === orgId) {
     await c.staff.updateOne({ id: existing.id }, { $set: { name, role, status: "invited" }, $unset: { passwordHash: "" } });
-    staff = { ...existing, name, role, status: "invited" };
-  } else {
-    staff = await createStaff(c, input);
+    return { ...existing, name, role, status: "invited" };
   }
-  return { staff, token: await createInvite(c, staff) };
+  return createStaff(c, input);
 }
 
 /** Ends a teacher's access. Their exams, questions and results stay with the account. */
@@ -74,8 +75,8 @@ export function staffSummary(staff: Staff): StaffSummary {
 }
 
 export function studentSummary(student: Student): StudentSummary {
-  const { id, name, loginId, classIds, status, createdAt, lastSeenAt, pinHash } = student;
-  return { id, name, loginId, classIds, status, createdAt, lastSeenAt, hasPin: Boolean(pinHash) };
+  const { id, name, loginId, classIds, status, createdAt, lastSeenAt, guardianEmail, pinHash } = student;
+  return { id, name, loginId, classIds, status, createdAt, lastSeenAt, guardianEmail, hasPin: Boolean(pinHash) };
 }
 
 export async function requireSeats(c: Collections, org: Organization, wanted: number, advice = "Contact MathsMock to raise the limit."): Promise<void> {
@@ -96,26 +97,32 @@ async function takeLoginIds(c: Collections, org: Organization, count: number): P
   return Array.from({ length: count }, (_, index) => `${org.code}-${String(first + index).padStart(4, "0")}`);
 }
 
-/** Reads the list of names sent when enrolling students. */
-export function readNames(value: unknown): string[] {
+export type NewStudent = Pick<Student, "name" | "guardianEmail">;
+
+/** Reads the students to enrol: each a name, or a name with a parent or guardian's email. */
+export function readNewStudents(value: unknown): NewStudent[] {
   if (!Array.isArray(value) || !value.length) throw badRequest("Enter at least one name.");
   if (value.length > ENROL_BATCH) throw badRequest(`Add up to ${ENROL_BATCH} students at a time.`);
-  return value.map((name) => text(name, "Each name", 80));
+  return value.map((item: unknown) => {
+    if (typeof item !== "object" || item === null) return { name: text(item, "Each name", 80) };
+    const { guardianEmail, name } = item as Record<string, unknown>;
+    return { name: text(name, "Each name", 80), ...(guardianEmail ? { guardianEmail: email(guardianEmail) } : {}) };
+  });
 }
 
-export async function createStudents(c: Collections, org: Organization, names: string[], classIds: string[]): Promise<Student[]> {
-  if (!names.length) return [];
-  const loginIds = await takeLoginIds(c, org, names.length);
+export async function createStudents(c: Collections, org: Organization, people: NewStudent[], classIds: string[]): Promise<Student[]> {
+  if (!people.length) return [];
+  const loginIds = await takeLoginIds(c, org, people.length);
   const createdAt = new Date().toISOString();
-  const students = names.map((name, index): Student => ({
-    id: randomUUID(), orgId: org.id, name, loginId: loginIds[index], classIds, status: "active", createdAt,
+  const students = people.map((person, index): Student => ({
+    ...person, id: randomUUID(), orgId: org.id, loginId: loginIds[index], classIds, status: "active", createdAt,
   }));
   await c.students.insertMany(students.map((student) => ({ ...student })));
   return students;
 }
 
 /** Gives each student a new PIN and signs them out everywhere. PINs are only ever shown here. */
-export async function issuePins(c: Collections, students: Pick<Student, "id" | "orgId" | "name" | "loginId">[]): Promise<Credential[]> {
+export async function issuePins(c: Collections, students: Pick<Student, "id" | "orgId" | "name" | "loginId" | "guardianEmail">[]): Promise<Credential[]> {
   const issued = await Promise.all(students.map(async (student) => {
     const pin = newPin();
     return { student, pin, pinHash: await hashSecret(pin) };
@@ -129,7 +136,7 @@ export async function issuePins(c: Collections, students: Pick<Student, "id" | "
     c.sessions.deleteMany({ userId: { $in: ids } }),
     c.throttles.deleteMany({ key: { $in: students.map((student) => studentThrottle(student.loginId)) } }),
   ]);
-  return issued.map(({ student, pin }) => ({ studentId: student.id, name: student.name, loginId: student.loginId, pin }));
+  return issued.map(({ student, pin }) => ({ studentId: student.id, name: student.name, loginId: student.loginId, pin, guardianEmail: student.guardianEmail }));
 }
 
 export const studentThrottle = (loginId: string) => `student:${loginId}`;

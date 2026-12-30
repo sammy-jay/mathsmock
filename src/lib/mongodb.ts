@@ -1,5 +1,7 @@
 import { MongoClient, type Db } from "mongodb";
 
+import { report } from "@/lib/server/report";
+
 let clientPromise: Promise<MongoClient> | undefined;
 let initialization: Promise<void> | undefined;
 
@@ -47,6 +49,9 @@ async function createIndexes(db: Db): Promise<void> {
       { key: { sitting: 1 }, unique: true, partialFilterExpression: { sitting: { $exists: true } } },
     ]),
     db.collection("messages").createIndexes([{ key: { studentId: 1, createdAt: 1 } }, { key: { orgId: 1, staffId: 1 } }]),
+    db.collection("images").createIndexes([{ key: { id: 1 }, ...unique }, { key: { orgId: 1 } }]),
+    db.collection("invoices").createIndexes([{ key: { id: 1 }, ...unique }, { key: { number: 1 }, ...unique }, { key: { orgId: 1, createdAt: -1 } }, { key: { references: 1 } }]),
+    ...["platform", "counters", "errors", "backups"].map((name) => db.collection(name).createIndexes([{ key: { id: 1 }, ...unique }])),
     ...["sessions", "invites", "throttles"].map((name) =>
       db.collection(name).createIndexes([
         { key: { [name === "throttles" ? "key" : "tokenHash"]: 1 }, ...unique },
@@ -55,7 +60,7 @@ async function createIndexes(db: Db): Promise<void> {
   ]);
 }
 
-export function databaseErrorResponse(error: unknown): Response {
+export function databaseErrorResponse(error: unknown, where: string): Response {
   if (
     error instanceof Error &&
     "digest" in error &&
@@ -64,7 +69,7 @@ export function databaseErrorResponse(error: unknown): Response {
   ) {
     throw error;
   }
-  console.error("Request failed:", error);
+  report(error, where);
   const message =
     error instanceof Error && error.message.startsWith("MongoDB is not configured")
       ? error.message

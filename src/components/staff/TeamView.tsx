@@ -1,15 +1,16 @@
 import { Plus } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 
 import type { Save } from "@/components/staff/shared";
-import ShareLink, { joinUrl } from "@/components/ShareLink";
+import ShareLink, { joinUrl, linkNote } from "@/components/ShareLink";
 import { Dialog, Person } from "@/components/ui";
 import { formatDate } from "@/lib/exam";
 import { teamLabel } from "@/lib/labels";
 import { messageOf, request } from "@/lib/request";
-import type { DashboardData, StaffRole, StaffSummary } from "@/lib/types";
+import type { DashboardData, SignInLink, StaffRole, StaffSummary } from "@/lib/types";
 
-type Open = { name: "invite" } | { name: "edit"; id: string } | { name: "link"; person: string; token: string; fresh: boolean } | null;
+type Open = { name: "invite" } | { name: "edit"; id: string } | { name: "link"; person: StaffSummary; link: SignInLink; fresh: boolean } | null;
 
 export default function TeamView({ data, onSave }: { data: DashboardData; onSave: Save }) {
   const [open, setOpen] = useState<Open>(null);
@@ -48,14 +49,16 @@ export default function TeamView({ data, onSave }: { data: DashboardData; onSave
           </table>
         </div>
       </section>
-      {open?.name === "invite" && <InviteForm label={label.one} onClose={() => setOpen(null)} onLink={(person, token) => setOpen({ name: "link", person, token, fresh: true })} onSave={onSave} />}
-      {open?.name === "link" && (
-        <Dialog description="The link works once and lasts 7 days. MathsMock doesn’t send email, so pass it on yourself." onClose={() => setOpen(null)} title={`Sign-in link for ${open.person}`}>
-          <ShareLink label="Sign-in link" message={open.fresh ? `You’ve been added to ${data.organization.name} on MathsMock. Set your password here:` : "Set a new MathsMock password here:"} url={joinUrl(open.token)} />
-          {open.fresh && <p className="hint" style={{ marginTop: 18 }}>Next, open Classes and choose which classes {open.person} teaches.</p>}
-        </Dialog>
-      )}
-      {editing && <EditPerson key={editing.id} me={editing.id === data.me.id} onClose={() => setOpen(null)} onLink={(token) => setOpen({ name: "link", person: editing.name, token, fresh: false })} onSave={onSave} person={editing} />}
+      <AnimatePresence>{open?.name === "invite" && <InviteForm email={data.email} label={label.one} onClose={() => setOpen(null)} onLink={(person, link) => setOpen({ name: "link", person, link, fresh: true })} onSave={onSave} />}</AnimatePresence>
+      <AnimatePresence>
+        {open?.name === "link" && (
+          <Dialog description={linkNote(open.person.email, open.link.emailed)} onClose={() => setOpen(null)} title={`Sign-in link for ${open.person.name}`}>
+            <ShareLink label="Sign-in link" message={open.fresh ? `You’ve been added to ${data.organization.name} on MathsMock. Set your password here:` : "Set a new MathsMock password here:"} url={joinUrl(open.link.token)} />
+            {open.fresh && <p className="hint" style={{ marginTop: 18 }}>Next, open Classes and choose which classes {open.person.name} teaches.</p>}
+          </Dialog>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>{editing && <EditPerson key={editing.id} me={editing.id === data.me.id} onClose={() => setOpen(null)} onLink={(link) => setOpen({ name: "link", person: editing, link, fresh: false })} onSave={onSave} person={editing} />}</AnimatePresence>
     </>
   );
 }
@@ -72,7 +75,7 @@ function RoleField({ disabled, value }: { disabled?: boolean; value: StaffRole }
   );
 }
 
-function InviteForm({ label, onClose, onLink, onSave }: { label: string; onClose: () => void; onLink: (person: string, token: string) => void; onSave: Save }) {
+function InviteForm({ email, label, onClose, onLink, onSave }: { email: boolean; label: string; onClose: () => void; onLink: (person: StaffSummary, link: SignInLink) => void; onSave: Save }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -81,15 +84,15 @@ function InviteForm({ label, onClose, onLink, onSave }: { label: string; onClose
     setSaving(true);
     setError("");
     try {
-      const { teacher, token } = await onSave(() => request<{ teacher: StaffSummary; token: string }>("/api/staff/teachers", "POST", values));
-      onLink(teacher.name, token);
+      const { teacher, ...link } = await onSave(() => request<{ teacher: StaffSummary } & SignInLink>("/api/staff/teachers", "POST", values));
+      onLink(teacher, link);
     } catch (reason) {
       setError(messageOf(reason));
       setSaving(false);
     }
   };
   return (
-    <Dialog description="You’ll get a link to send them. They set their own password." onClose={onClose} title={`Add a ${label}`}>
+    <Dialog description={email ? "We’ll email them a link. They set their own password." : "You’ll get a link to send them. They set their own password."} onClose={onClose} title={`Add a ${label}`}>
       <form className="form" onSubmit={submit}>
         <div className="field"><label htmlFor="t-name">Full name</label><input autoFocus className="input" id="t-name" maxLength={80} name="name" required /><small>Students see this name.</small></div>
         <div className="field"><label htmlFor="t-email">Email they’ll sign in with</label><input className="input" id="t-email" maxLength={200} name="email" required type="email" /></div>
@@ -101,7 +104,7 @@ function InviteForm({ label, onClose, onLink, onSave }: { label: string; onClose
   );
 }
 
-function EditPerson({ me, onClose, onLink, onSave, person }: { me: boolean; onClose: () => void; onLink: (token: string) => void; onSave: Save; person: StaffSummary }) {
+function EditPerson({ me, onClose, onLink, onSave, person }: { me: boolean; onClose: () => void; onLink: (link: SignInLink) => void; onSave: Save; person: StaffSummary }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -132,7 +135,7 @@ function EditPerson({ me, onClose, onLink, onSave, person }: { me: boolean; onCl
             <section className="form-section">
               <h3>Sign-in link</h3>
               <p>{person.status === "invited" ? "Makes a fresh link if the first one was lost or has expired." : "For a forgotten password. Their old password works until they use the link."}</p>
-              <button className="btn btn-outline" disabled={busy} onClick={() => void run(async () => onLink((await request<{ token: string }>(`${url}/link`, "POST")).token))} type="button">Get a new link</button>
+              <button className="btn btn-outline" disabled={busy} onClick={() => void run(async () => onLink(await request<SignInLink>(`${url}/link`, "POST")))} type="button">Get a new link</button>
             </section>
             <section className="form-section">
               <h3>Remove from the team</h3>

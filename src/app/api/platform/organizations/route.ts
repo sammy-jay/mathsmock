@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { createInvite, createStaff } from "@/lib/server/accounts";
+import { createStaff } from "@/lib/server/accounts";
 import { newOrganizationCode } from "@/lib/server/crypto";
 import { email, HttpError, integer, oneOf, readBody, route, text } from "@/lib/server/http";
+import { sendInvite } from "@/lib/server/invites";
 import { requirePlatformOwner } from "@/lib/server/session";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { Organization } from "@/lib/types";
@@ -37,5 +38,5 @@ export const POST = route(async (request) => {
   if (typeof body.requestId === "string") {
     await c.requests.updateOne({ id: body.requestId }, { $set: { status: "approved" } });
   }
-  return Response.json({ id: organization.id, token: await createInvite(c, owner) }, { status: 201 });
+  return Response.json({ id: organization.id, ...(await sendInvite(c, owner, name)) }, { status: 201 });
 });

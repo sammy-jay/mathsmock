@@ -1,5 +1,5 @@
 import { subjectOf, typeOf } from "@/lib/subjects";
-import type { Attempt, AttemptAnswer, AttemptSummary, Question, QuestionSnapshot } from "@/lib/types";
+import type { Attempt, AttemptAnswer, AttemptSummary, BankItem, Question, QuestionSnapshot } from "@/lib/types";
 
 export type QuestionMix = "Mixed" | "New first" | "Weak topics" | "Retry mistakes";
 export type TopicScore = { topic: string; earned: number; total: number; percent: number | null };
@@ -49,8 +49,8 @@ export function formatDate(value: string): string {
   });
 }
 
-export const plural = (count: number, word: string): string =>
-  `${count} ${word}${count === 1 ? "" : "s"}`;
+export const plural = (count: number, word: string, many = `${word}s`): string =>
+  `${count.toLocaleString("en-GB")} ${count === 1 ? word : many}`;
 
 /** The question as the student saw it. */
 export function questionFor(
@@ -94,26 +94,28 @@ export function topicScores(attempts: (Attempt | AttemptSummary)[], topics?: str
   }));
 }
 
+export const seenIn = (attempts: Pick<Attempt, "answers">[]): Set<string> =>
+  new Set(attempts.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId)));
+
 /** The questions an exam can draw from once the student's choices are applied. */
 export function buildPool(options: {
   attempts: Attempt[];
-  bank: Question[];
+  bank: BankItem[];
   mix: QuestionMix;
   subject: string;
   topics: string[];
   type: "mcq" | "theory";
-}): Question[] {
+}): BankItem[] {
   const { attempts, bank, mix, subject, topics, type } = options;
   const pool = bank.filter(
     (question) =>
-      question.active &&
       subjectOf(question) === subject &&
       typeOf(question) === type &&
       topics.includes(question.topic),
   );
 
   if (mix === "New first") {
-    const seen = new Set(attempts.flatMap((attempt) => attempt.answers.map((answer) => answer.questionId)));
+    const seen = seenIn(attempts);
     return pool.filter((question) => !seen.has(question.id));
   }
   if (mix === "Retry mistakes") {
@@ -151,7 +153,7 @@ export function buildPool(options: {
  * How many harder and simple questions an exam of `count` will hold. Simple
  * questions are capped at 10%, unless the pool has nothing else to offer.
  */
-function split(pool: Question[], count: number): { harder: number; simple: number } {
+function split(pool: BankItem[], count: number): { harder: number; simple: number } {
   const simpleAvailable = pool.filter((question) => question.difficulty === "simple").length;
   const harderAvailable = pool.length - simpleAvailable;
   const wanted = Math.min(count, pool.length);
@@ -160,7 +162,7 @@ function split(pool: Question[], count: number): { harder: number; simple: numbe
   return { harder: Math.min(wanted - simple, harderAvailable), simple };
 }
 
-export function drawSize(pool: Question[], count: number): number {
+export function drawSize(pool: BankItem[], count: number): number {
   const { harder, simple } = split(pool, count);
   return harder + simple;
 }
@@ -174,11 +176,29 @@ export function shuffle<T>(items: T[]): T[] {
   return shuffled;
 }
 
-export function drawQuestions(pool: Question[], count: number): Question[] {
+/**
+ * Picks at random, taking questions that haven't been seen first and only one
+ * of each kind of calculation until every kind has been used. The part of an
+ * id before a dot names the kind.
+ */
+export function pick<T extends Pick<Question, "id">>(questions: T[], count: number, seen: Set<string> = new Set()): T[] {
+  const kinds = new Set<string>();
+  const [fresh, repeats]: [T[], T[]] = [[], []];
+  const mixed = shuffle(questions);
+  for (const question of [...mixed.filter(({ id }) => !seen.has(id)), ...mixed.filter(({ id }) => seen.has(id))]) {
+    const kind = question.id.split(".")[0];
+    if (kinds.has(kind) || seen.has(question.id)) repeats.push(question);
+    else fresh.push(question);
+    kinds.add(kind);
+  }
+  return [...fresh, ...repeats].slice(0, count);
+}
+
+export function drawQuestions(pool: BankItem[], count: number, seen?: Set<string>): BankItem[] {
   const { harder, simple } = split(pool, count);
-  const isSimple = (question: Question) => question.difficulty === "simple";
+  const isSimple = (question: BankItem) => question.difficulty === "simple";
   return shuffle([
-    ...shuffle(pool.filter((question) => !isSimple(question))).slice(0, harder),
-    ...shuffle(pool.filter(isSimple)).slice(0, simple),
+    ...pick(pool.filter((question) => !isSimple(question)), harder, seen),
+    ...pick(pool.filter(isSimple), simple, seen),
   ]);
 }

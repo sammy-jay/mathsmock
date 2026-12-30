@@ -1,7 +1,7 @@
 import { readPassword } from "@/lib/server/accounts";
 import { collections } from "@/lib/server/collections";
 import { hashSecret, hashToken } from "@/lib/server/crypto";
-import { HttpError, readBody, route, text } from "@/lib/server/http";
+import { badRequest, HttpError, readBody, route, text } from "@/lib/server/http";
 import { revokeSessions, startSession } from "@/lib/server/session";
 
 /**
@@ -26,8 +26,10 @@ export const POST = route(async (request) => {
   }
 
   const passwordHash = await hashSecret(readPassword(body.password));
+  if (staff.status !== "active" && body.agreed !== true) throw badRequest("Agree to the terms to open your account.");
   if (!(await c.invites.findOneAndDelete(valid))) throw expired;
-  await c.staff.updateOne({ id: staff.id }, { $set: { passwordHash, status: "active", lastSeenAt: new Date().toISOString() } });
+  const now = new Date().toISOString();
+  await c.staff.updateOne({ id: staff.id }, { $set: { passwordHash, status: "active", lastSeenAt: now, ...(body.agreed === true ? { termsAcceptedAt: now } : {}) } });
   await revokeSessions(c, staff.id);
   await c.throttles.deleteOne({ key: `staff:${staff.email}` });
   await startSession(c, "staff", staff);

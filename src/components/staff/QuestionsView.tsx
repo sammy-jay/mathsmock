@@ -1,10 +1,14 @@
-import { Plus } from "lucide-react";
+import { FileUp, Plus } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 
+import QuestionPicture from "@/components/QuestionPicture";
+import ImportQuestions from "@/components/staff/ImportQuestions";
 import QuestionForm, { DIFFICULTY_LABEL, type QuestionInput } from "@/components/staff/QuestionForm";
 import type { Save } from "@/components/staff/shared";
 import { Empty } from "@/components/ui";
 import { LETTERS, plural } from "@/lib/exam";
+import { inScope, SCOPES, type Scope } from "@/lib/levels";
 import { messageOf, request } from "@/lib/request";
 import { subjectOf, subjectsIn, topicsIn, typeOf } from "@/lib/subjects";
 import type { DashboardData, Question } from "@/lib/types";
@@ -12,30 +16,33 @@ import type { DashboardData, Question } from "@/lib/types";
 const ANY = "any";
 const PAGE = 20;
 
-export default function QuestionsView({ data, onSave }: { data: DashboardData; onSave: Save }) {
-  const { questions } = data;
+export default function QuestionsView({ data, onSave, questions }: { data: DashboardData; onSave: Save; questions: Question[] }) {
   const isOwner = data.me.role === "owner";
   const canEdit = (question: Question) => Boolean(question.orgId) && (isOwner || question.createdBy === data.me.id);
   const names = new Map(data.staff.map((person) => [person.id, person.name]));
   const [search, setSearch] = useState("");
   const [subject, setSubject] = useState(ANY);
+  const [scope, setScope] = useState<Scope | typeof ANY>(ANY);
   const [topic, setTopic] = useState(ANY);
   const [type, setType] = useState(ANY);
   const [source, setSource] = useState(ANY);
   const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<Question | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const [deletingId, setDeletingId] = useState("");
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
 
-  const inSubject = questions.filter((question) => subject === ANY || subjectOf(question) === subject);
-  const topics = subject === ANY ? [...new Set(questions.map((question) => question.topic))].sort() : topicsIn(questions, subject);
+  const forClass = scope === ANY ? questions : questions.filter((question) => inScope(question, scope));
+  const inSubject = forClass.filter((question) => subject === ANY || subjectOf(question) === subject);
+  // Hundreds of topics share the bank, so they are listed once a subject is chosen.
+  const topics = subject === ANY ? [] : topicsIn(forClass, subject);
   const needle = search.trim().toLowerCase();
   const shown = inSubject.filter((question) =>
     (topic === ANY || question.topic === topic) &&
     (type === ANY || typeOf(question) === type) &&
     (source === ANY || (source === "own") === Boolean(question.orgId)) &&
-    (!needle || `${question.prompt} ${question.topic} ${question.id}`.toLowerCase().includes(needle)),
+    (!needle || `${question.prompt} ${question.topic} ${question.level ?? ""} ${question.id}`.toLowerCase().includes(needle)),
   );
   const hidden = questions.filter((question) => !question.active).length;
   const own = questions.filter((question) => question.orgId).length;
@@ -57,15 +64,21 @@ export default function QuestionsView({ data, onSave }: { data: DashboardData; o
     <>
       <header className="page-head">
         <div><h1>Question bank</h1><p>{plural(questions.length, "question")} across {plural(subjectsIn(questions).length, "subject")}, {own} written by {data.organization.name}{hidden ? `. ${hidden} kept out of practice` : ""}. Your own questions stay private to you.</p></div>
-        <button className="btn btn-primary" onClick={() => setEditing("new")} type="button"><Plus aria-hidden="true" size={20} /> Write a question</button>
+        <div className="button-row">
+          <button className="btn btn-outline" onClick={() => setImporting(true)} type="button"><FileUp aria-hidden="true" size={19} /> Import questions</button>
+          <button className="btn btn-primary" onClick={() => setEditing("new")} type="button"><Plus aria-hidden="true" size={20} /> Write a question</button>
+        </div>
       </header>
       <section className="panel panel-flush">
-        <div className="toolbar">
+        <div className="toolbar toolbar-filters">
           <input aria-label="Search questions" className="input" onChange={(event) => filter(() => setSearch(event.target.value))} placeholder="Search questions" type="search" value={search} />
+          <select aria-label="Class" className="input" onChange={(event) => filter(() => { setScope(event.target.value as Scope | typeof ANY); setTopic(ANY); })} value={scope}>
+            <option value={ANY}>All classes</option>{SCOPES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
           <select aria-label="Subject" className="input" onChange={(event) => filter(() => { setSubject(event.target.value); setTopic(ANY); })} value={subject}>
             <option value={ANY}>All subjects</option>{subjectsIn(questions).map((item) => <option key={item}>{item}</option>)}
           </select>
-          <select aria-label="Topic" className="input" onChange={(event) => filter(() => setTopic(event.target.value))} value={topic}>
+          <select aria-label="Topic" className="input" disabled={subject === ANY} onChange={(event) => filter(() => setTopic(event.target.value))} value={topic}>
             <option value={ANY}>All topics</option>{topics.map((item) => <option key={item}>{item}</option>)}
           </select>
           <select aria-label="Section" className="input" onChange={(event) => filter(() => setType(event.target.value))} value={type}>
@@ -82,7 +95,7 @@ export default function QuestionsView({ data, onSave }: { data: DashboardData; o
               {shown.slice(0, limit).map((question) => (
                 <li className={question.active ? "" : "bank-hidden"} key={question.id}>
                   <div className="review-head">
-                    <span>{subjectOf(question)} · {question.topic}</span>
+                    <span>{question.level && `${question.level} · `}{subjectOf(question)} · {question.topic}</span>
                     <span className="review-tags">
                       {!question.active && <span className="tag tag-building">{question.orgId ? "Exams only" : "Kept out of practice"}</span>}
                       {question.orgId && <span className="tag">{question.createdBy === data.me.id ? "Written by you" : names.get(question.createdBy ?? "") ? `Written by ${names.get(question.createdBy ?? "")}` : "Written by a colleague"}</span>}
@@ -91,6 +104,7 @@ export default function QuestionsView({ data, onSave }: { data: DashboardData; o
                     </span>
                   </div>
                   <p className="exam-text review-prompt">{question.prompt}</p>
+                  <QuestionPicture image={question.image} />
                   {typeOf(question) === "mcq" && (
                     <ol className="bank-options">
                       {question.options?.map((option, index) => (
@@ -122,19 +136,22 @@ export default function QuestionsView({ data, onSave }: { data: DashboardData; o
           </>
         ) : <Empty title="No questions match">Try fewer filters or a different search.</Empty>}
       </section>
-      {editing && (
-        <QuestionForm
-          onClose={() => setEditing(null)}
-          onSubmit={async (input: QuestionInput) => {
-            await onSave(
-              () => editing === "new" ? request("/api/staff/questions", "POST", input) : request(url(editing), "PUT", input),
-              editing === "new" ? "Question added." : "Question saved.",
-            );
-          }}
-          question={editing === "new" ? undefined : editing}
-          questions={questions}
-        />
-      )}
+      <AnimatePresence>{importing && <ImportQuestions onClose={() => setImporting(false)} onSave={onSave} questions={questions} />}</AnimatePresence>
+      <AnimatePresence>
+        {editing && (
+          <QuestionForm
+            onClose={() => setEditing(null)}
+            onSubmit={async (input: QuestionInput) => {
+              await onSave(
+                () => editing === "new" ? request("/api/staff/questions", "POST", input) : request(url(editing), "PUT", input),
+                editing === "new" ? "Question added." : "Question saved.",
+              );
+            }}
+            question={editing === "new" ? undefined : editing}
+            questions={questions}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

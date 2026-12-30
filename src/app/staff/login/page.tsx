@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import Link from "next/link";
+
 import SignIn from "@/components/SignIn";
 
 export const metadata: Metadata = { title: "Teacher sign-in · MathsMock" };
@@ -12,7 +14,7 @@ export default function StaffLoginPage() {
         { name: "email", label: "Email", type: "email", autoComplete: "username" },
         { name: "password", label: "Password", type: "password", autoComplete: "current-password" },
       ]}
-      footer="Forgotten your password, or never set one? Ask whoever manages MathsMock at your school for a new sign-in link."
+      footer={<><Link className="link" href="/staff/forgot">Forgotten your password?</Link> Whoever manages MathsMock at your school can also give you a new sign-in link.</>}
       line="See the whole class at a glance"
       next="/staff"
       other={{ href: "/student", label: "Student sign-in" }}

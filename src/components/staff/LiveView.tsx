@@ -1,5 +1,7 @@
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 
+import { SPRING, Track } from "@/components/motion";
 import AttemptTags from "@/components/staff/AttemptTags";
 import { timeAgo, timeLeft, titleOf, type Save } from "@/components/staff/shared";
 import { Avatar, Empty } from "@/components/ui";
@@ -12,33 +14,45 @@ const STRIP_LIMIT = 40;
 export default function LiveView({ active, now, onMessage, onSave }: { active: LiveAttempt[]; now: number; onMessage: (studentId: string) => void; onSave: Save }) {
   const sitting = active.filter((attempt) => timeLeft(attempt, now) > 0);
   const unfinished = active.filter((attempt) => timeLeft(attempt, now) === 0);
+  const order = sitting.map((attempt) => attempt.id).join();
   return (
     <>
       <header className="page-head"><div><h1>Live exams</h1><p>Everyone sitting an exam right now. Progress updates every 10 seconds.</p></div></header>
       {sitting.length ? (
         <div className="live-grid">
-          {sitting.map((attempt) => {
-            const left = timeLeft(attempt, now);
-            const total = attempt.answered.length;
-            const done = attempt.answered.filter(Boolean).length;
-            return (
-              <article className="panel live-card" key={attempt.id}>
-                <div className="live-head">
-                  <div><h2>{attempt.studentName}</h2><p>{titleOf(attempt)} · {attempt.subject}</p></div>
-                  <strong className={`num ${left <= 60 ? "live-low" : ""}`}><span className="sr-only">Time left </span>{formatClock(left)}</strong>
-                </div>
-                {total <= STRIP_LIMIT
-                  ? <div aria-hidden="true" className="live-strip">{attempt.answered.map((answered, index) => <span className={`num ${answered ? "done" : ""} ${index + 1 === (attempt.currentQuestion ?? 1) ? "here" : ""}`} key={index}>{index + 1}</span>)}</div>
-                  : <div aria-hidden="true" className="topic-track"><span style={{ width: `${(done / total) * 100}%` }} /></div>}
-                <p>On question {attempt.currentQuestion ?? 1}. {done} of {total} answered.</p>
-                <div className="live-foot">
-                  {attempt.warnings || attempt.reopened ? <AttemptTags attempt={attempt} /> : <span className="tag">No warnings</span>}
-                  <small>Active {timeAgo(attempt.lastActivityAt ?? attempt.createdAt, now)}</small>
-                  {attempt.studentId && <button className="btn btn-small btn-outline" onClick={() => onMessage(attempt.studentId!)} type="button">Message</button>}
-                </div>
-              </article>
-            );
-          })}
+          <AnimatePresence initial={false} mode="popLayout">
+            {sitting.map((attempt) => {
+              const left = timeLeft(attempt, now);
+              const total = attempt.answered.length;
+              const done = attempt.answered.filter(Boolean).length;
+              return (
+                <motion.article
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="panel live-card"
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  key={attempt.id}
+                  layout="position"
+                  layoutDependency={order}
+                  transition={SPRING}
+                >
+                  <div className="live-head">
+                    <div><h2>{attempt.studentName}</h2><p>{titleOf(attempt)} · {attempt.subject}</p></div>
+                    <strong className={`num ${left <= 60 ? "live-low" : ""}`}><span className="sr-only">Time left </span>{formatClock(left)}</strong>
+                  </div>
+                  {total <= STRIP_LIMIT
+                    ? <div aria-hidden="true" className="live-strip">{attempt.answered.map((answered, index) => <span className={`num ${answered ? "done" : ""} ${index + 1 === (attempt.currentQuestion ?? 1) ? "here" : ""}`} key={index}>{index + 1}</span>)}</div>
+                    : <div aria-hidden="true"><Track percent={(done / total) * 100} /></div>}
+                  <p>On question {attempt.currentQuestion ?? 1}. {done} of {total} answered.</p>
+                  <div className="live-foot">
+                    {attempt.warnings || attempt.reopened ? <motion.span animate={{ scale: 1 }} className="tags" initial={{ scale: 1.25 }} key={attempt.warnings} transition={SPRING}><AttemptTags attempt={attempt} /></motion.span> : <span className="tag">No warnings</span>}
+                    <small>Active {timeAgo(attempt.lastActivityAt ?? attempt.createdAt, now)}</small>
+                    {attempt.studentId && <button className="btn btn-small btn-outline" onClick={() => onMessage(attempt.studentId!)} type="button">Message</button>}
+                  </div>
+                </motion.article>
+              );
+            })}
+          </AnimatePresence>
         </div>
       ) : (
         <section className="panel"><Empty title="Nobody is sitting an exam">When a student presses Start, they appear here with their time left, answers so far and any warnings.</Empty></section>

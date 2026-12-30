@@ -1,6 +1,7 @@
 import { ArrowLeft, Download, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Count } from "@/components/motion";
 import AttemptTags from "@/components/staff/AttemptTags";
 import ExamEditor from "@/components/staff/ExamEditor";
 import { CollectButton } from "@/components/staff/LiveView";
@@ -8,7 +9,7 @@ import { classNames, downloadCsv, RESULT_HEADINGS, resultCells, stageOf, timeLef
 import { Empty, Person, ScoreTag } from "@/components/ui";
 import { averageOf, formatDate, percentOf, plural } from "@/lib/exam";
 import { messageOf, request } from "@/lib/request";
-import type { AttemptSummary, DashboardData, ExamSummary } from "@/lib/types";
+import type { AttemptSummary, DashboardData, ExamSummary, Question } from "@/lib/types";
 
 /** What the Exams tab is showing. Kept by the dashboard, so other tabs can open an exam. */
 export type ExamScreen = { name: "list" } | { name: "detail"; id: string } | { name: "edit"; id?: string; copyOf?: string };
@@ -16,7 +17,8 @@ export type ExamScreen = { name: "list" } | { name: "detail"; id: string } | { n
 const STAGE_TAG: Record<ExamStage, string> = { Draft: "tag", Scheduled: "tag tag-building", Open: "tag tag-strong", Closed: "tag" };
 const STAGES: ExamStage[] = ["Open", "Scheduled", "Draft", "Closed"];
 
-export default function ExamsView({ data, now, onOpen, onSave, onScreen, screen }: {
+export default function ExamsView({ bank, data, now, onOpen, onSave, onScreen, screen }: {
+  bank: Question[];
   data: DashboardData;
   now: number;
   onOpen: (attemptId: string) => void;
@@ -28,6 +30,7 @@ export default function ExamsView({ data, now, onOpen, onSave, onScreen, screen 
   if (screen.name === "edit") {
     return (
       <ExamEditor
+        bank={bank}
         copy={Boolean(screen.copyOf)}
         data={data}
         exam={find(screen.id ?? screen.copyOf)}
@@ -134,9 +137,9 @@ function ExamDetail({ data, exam, now, onOpen, onSave, onScreen }: {
       {results && stage !== "Draft" && (
         <>
           <div className="stats">
-            <div className="stat"><span>Submitted</span><strong className="num">{finished.length}</strong><small>of {plural(results.roster.length, "student")}</small></div>
-            <div className="stat"><span>Average score</span><strong className="num">{average === null ? "–" : `${average}%`}</strong></div>
-            <div className="stat"><span>Waiting to be marked</span><strong className="num">{toMark}</strong></div>
+            <div className="stat"><span>Submitted</span><strong className="num"><Count value={finished.length} /></strong><small>of {plural(results.roster.length, "student")}</small></div>
+            <div className="stat"><span>Average score</span><strong className="num">{average === null ? "–" : <Count suffix="%" value={average} />}</strong></div>
+            <div className="stat"><span>Waiting to be marked</span><strong className="num"><Count value={toMark} /></strong></div>
           </div>
           <section className="panel panel-flush">
             <div className="toolbar toolbar-end"><button className="btn btn-outline" disabled={!results.roster.length} onClick={exportResults} type="button"><Download aria-hidden="true" size={18} /> Export class list</button></div>

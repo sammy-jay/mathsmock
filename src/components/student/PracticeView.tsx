@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 
+import { Pill } from "@/components/motion";
 import { buildPool, drawSize, plural, type QuestionMix } from "@/lib/exam";
+import { inScope, SCOPES, type Scope } from "@/lib/levels";
 import { subjectsIn, topicsIn, typeOf, subjectOf } from "@/lib/subjects";
-import type { Attempt, ExamRules, Question, QuestionType, SiteSettings } from "@/lib/types";
+import type { Attempt, BankItem, ExamRules, Level, QuestionType, SiteSettings } from "@/lib/types";
 
 /** A topic to start from, when a student comes here from a suggestion. */
 export type Preset = { subject: string; topic: string };
-export type ExamChoice = { subject: string; pool: Question[]; count: number };
+export type ExamChoice = { subject: string; pool: BankItem[]; count: number };
 
 const MIXES: { name: QuestionMix; description: string }[] = [
-  { name: "Mixed", description: "A spread across the topics you picked" },
+  { name: "Mixed", description: "A spread of topics, starting with questions you haven’t seen" },
   { name: "New first", description: "Only questions you haven’t seen" },
   { name: "Weak topics", description: "Topics where you score under 75%" },
   { name: "Retry mistakes", description: "What you missed in your last exam" },
@@ -27,19 +29,24 @@ const MAX_QUESTIONS = 20;
 
 export default function PracticeView({
   attempts,
-  bank,
+  bank: whole,
+  levels,
   onStart,
   preset,
   settings,
   studentName,
 }: {
   attempts: Attempt[];
-  bank: Question[];
+  bank: BankItem[];
+  levels: Level[];
   onStart: (choice: ExamChoice) => void;
   preset?: Preset;
   settings: SiteSettings;
   studentName: string;
 }) {
+  const scopes = SCOPES.filter(({ id }) => whole.some((question) => question.level && inScope(question, id)));
+  const [scope, setScope] = useState<Scope>(() => startingScope(whole, levels, preset));
+  const bank = whole.filter((question) => inScope(question, scope));
   const subjects = subjectsIn(bank);
   const [pickedSubject, setPickedSubject] = useState(preset?.subject ?? subjects[0]);
   const [pickedType, setPickedType] = useState<QuestionType>("mcq");
@@ -68,7 +75,7 @@ export default function PracticeView({
     setPickedTopics(next.length && next.length < allTopics.length ? next : null);
   };
 
-  if (!subjects.length) return <p className="hint">There are no questions in the bank yet. Ask your teacher to add some.</p>;
+  if (!whole.length) return <p className="hint">There are no questions in the bank yet. Ask your teacher to add some.</p>;
 
   return (
     <>
@@ -80,9 +87,20 @@ export default function PracticeView({
       </header>
       <div className="setup">
         <div className="panel setup-form">
+          {scopes.length > 1 && (
+            <fieldset>
+              <legend>Class</legend>
+              <div className="chips">
+                {scopes.map(({ id, label }) => (
+                  <button aria-pressed={scope === id} className="chip" key={id} onClick={() => { setScope(id); setPickedTopics(null); }} type="button">{label}</button>
+                ))}
+              </div>
+              <p className="hint">You can practise for any class, to revise or to work ahead.</p>
+            </fieldset>
+          )}
           <fieldset>
             <legend>Subject</legend>
-            <div className="choices">
+            <div className="choices choices-many">
               {subjects.map((item) => (
                 <label className="choice" key={item}>
                   <input
@@ -134,7 +152,7 @@ export default function PracticeView({
               <legend>How many</legend>
               <div className="segments">
                 {[...presets, largest].map((preset) => (
-                  <button aria-pressed={count === drawSize(pool, preset)} className="num" key={preset} onClick={() => setWantedCount(preset === largest ? MAX_QUESTIONS : preset)} type="button">{preset}</button>
+                  <button aria-pressed={count === drawSize(pool, preset)} className="num" key={preset} onClick={() => setWantedCount(preset === largest ? MAX_QUESTIONS : preset)} type="button">{count === drawSize(pool, preset) && <Pill group="practice-count" />}{preset}</button>
                 ))}
               </div>
               <p className="hint">Exams lean on average and challenging questions. Simple ones make up a tenth at most.</p>
@@ -148,6 +166,7 @@ export default function PracticeView({
             <p className="cover-section">{TYPE_LABEL[type]}</p>
             <dl>
               <div><dt>Candidate</dt><dd>{studentName}</dd></div>
+              {scopes.length > 1 && <div><dt>Class</dt><dd>{scopes.find(({ id }) => id === scope)?.label}</dd></div>}
               <div><dt>Questions</dt><dd className="num">{count}</dd></div>
               <div><dt>Time allowed</dt><dd>{plural(minutes, "minute")}</dd></div>
               <div><dt>Topics</dt><dd>{pickedTopics ? pickedTopics.length === 1 ? pickedTopics[0] : `${pickedTopics.length} of ${allTopics.length}` : "All"}</dd></div>
@@ -163,6 +182,13 @@ export default function PracticeView({
       </div>
     </>
   );
+}
+
+/** The student's own class, or the first one that has the topic they came to practise. */
+function startingScope(bank: BankItem[], levels: Level[], preset?: Preset): Scope {
+  const usual: Scope[] = [...levels, "SS", "JSS"];
+  const has = (scope: Scope) => bank.some((question) => inScope(question, scope) && (!preset || (question.subject === preset.subject && question.topic === preset.topic)));
+  return usual.find(has) ?? usual[0];
 }
 
 /** What a student agrees to before any exam, set by a teacher or not. */

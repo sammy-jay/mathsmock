@@ -1,4 +1,5 @@
 import { questionsById } from "@/lib/server/bank";
+import { requirePaid } from "@/lib/server/billing";
 import { badRequest, HttpError, idList, readBody, route } from "@/lib/server/http";
 import { requireStudent } from "@/lib/server/session";
 import { newAttempt, sittingFor } from "@/lib/server/sittings";
@@ -11,6 +12,7 @@ export const POST = route(async (request) => {
   const { c, org } = context;
   const { settings } = org;
   if (!settings.practiceEnabled) throw new HttpError(403, "Practice exams are switched off. Ask your teacher about it.");
+  requirePaid(org, "Practice is paused for your school. Ask your teacher about it.");
   const ids = idList((await readBody(request)).questionIds, "Question list", MAX_QUESTIONS);
   const questions = await questionsById(c, org, ids);
   if (!ids.length || questions.length !== ids.length || questions.some((question) => !question.active)) {

@@ -2,7 +2,7 @@
 .student-bar nav { display: flex; gap: 2px; padding: 5px; border-radius: 18px; background: var(--surface); }
 .student-bar nav button { display: flex; min-height: 44px; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 13px; color: var(--ink-2); font-size: 15.5px; font-weight: 500; transition: background .12s, color .12s; }
 .student-bar nav button:hover { color: var(--ink); background: var(--page); }
-.student-bar nav [aria-current], .student-bar nav [aria-current]:hover { color: #fff; background: var(--blue); font-weight: 600; }
+.student-bar nav [aria-current], .student-bar nav [aria-current]:hover { color: #fff; background: none; font-weight: 600; }
 .student-bar nav [aria-current] .count { color: var(--ink); background: var(--yellow); }
 .student-who { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 10px; }
 .student-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -78,7 +78,7 @@
 .exam-card p { margin-top: 4px; color: var(--ink-2); }
 .exam-card-started { background: var(--yellow); }
 .exam-card-started p { color: #4f3d00; }
-.student-main > .exam-card { margin-bottom: 16px; }
+.student-main .exam-card-started:has(+ .home) { margin-bottom: 16px; }
 .inbox-people { display: flex; margin: 16px 18px 0; }
 
 /* Exam room */
@@ -102,7 +102,10 @@
 .paper-head h1 span { color: var(--ink-3); font-weight: 400; }
 .flag-on, .flag-on:hover { border-color: var(--yellow-dark) !important; background: var(--yellow); }
 .paper-topic { margin-top: 3px; color: var(--ink-3); }
-.paper-prompt { margin: 28px 0; font-size: clamp(20px, 2.1vw, 25px); font-weight: 500; line-height: 1.5; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.paper-prompt { margin: 28px 0; font-size: clamp(20px, 2.1vw, 25px); font-weight: 500; line-height: 1.5; letter-spacing: -.01em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.paper-prompt-long { font-size: 18px; font-weight: 400; line-height: 1.65; letter-spacing: 0; }
+.paper .picture { margin: -8px 0 28px; }
+.paper .picture-failed { margin: -8px 0 28px; }
 .options { display: grid; gap: 10px; }
 .paper-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 30px; }
 .paper-actions .btn { min-width: 140px; min-height: 52px; }
@@ -137,8 +140,13 @@
 .result-score > p { color: var(--ink-2); }
 .result-score h1 { margin: 6px 0 4px; font-size: 40px; }
 .result-ring { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 24px; margin-top: 18px; }
-.result-ring p { display: grid; flex: 1 1 150px; gap: 4px; color: var(--ink-2); }
-.result-ring p strong { color: var(--ink); font-family: var(--font-head); font-size: 23px; font-weight: 700; }
+.result-celebrate { position: relative; display: grid; flex: none; }
+.burst { position: absolute; z-index: 1; top: 50%; left: 50%; pointer-events: none; }
+.burst i { position: absolute; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: var(--blue); }
+.burst .burst-1 { background: var(--yellow); }
+.burst .burst-2 { border: 3px solid var(--blue-line); background: none; }
+.result-ring > p { display: grid; flex: 1 1 150px; gap: 4px; color: var(--ink-2); }
+.result-ring > p strong { color: var(--ink); font-family: var(--font-head); font-size: 23px; font-weight: 700; }
 .result-score dl { margin: 24px 0; }
 .result-score dl div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .result-score dt { color: var(--ink-2); }
@@ -150,8 +158,10 @@
 @media (max-width: 1080px) {
   .student-bar { grid-template-columns: 1fr auto; }
   .student-bar nav { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; justify-content: space-around; padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 0; }
-  .student-bar nav button { position: relative; min-width: 64px; min-height: 52px; flex-direction: column; justify-content: center; gap: 3px; padding: 5px 8px; font-size: 12.5px; line-height: 1.2; }
-  .student-bar nav [aria-current], .student-bar nav [aria-current]:hover { color: var(--blue); background: var(--blue-soft); }
+  .student-bar nav button { min-width: 64px; min-height: 52px; flex-direction: column; justify-content: center; gap: 3px; padding: 5px 8px; font-size: 12.5px; line-height: 1.2; }
+  .student-bar nav [aria-current], .student-bar nav [aria-current]:hover { color: var(--blue); }
+  .student-bar nav .pill { background: var(--blue-soft); }
+  .notice.toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
   .student-bar nav .count { position: absolute; top: 2px; right: 10px; min-width: 19px; height: 19px; padding: 0 5px; font-size: 12px; }
   .student-main { padding: 16px 16px 116px; }
   .setup { grid-template-columns: minmax(0, 1fr); }

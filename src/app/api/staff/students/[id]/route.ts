@@ -1,7 +1,8 @@
 import { requireSeats, studentSummary } from "@/lib/server/accounts";
 import { requireClasses } from "@/lib/server/classes";
-import { HttpError, idList, notFound, oneOf, readBody, route, text } from "@/lib/server/http";
-import { classScope, requireStaff, revokeSessions, studentScope } from "@/lib/server/session";
+import { eraseStudent } from "@/lib/server/erase";
+import { email, HttpError, idList, notFound, oneOf, readBody, route, text } from "@/lib/server/http";
+import { classScope, requireOwner, requireStaff, revokeSessions, studentScope } from "@/lib/server/session";
 import type { Student } from "@/lib/types";
 
 export const PATCH = route(async (request, params: { params: Promise<{ id: string }> }) => {
@@ -14,6 +15,7 @@ export const PATCH = route(async (request, params: { params: Promise<{ id: strin
   const change: Partial<Student> = {};
 
   if (body.name !== undefined) change.name = text(body.name, "Name", 80);
+  if (body.guardianEmail !== undefined) change.guardianEmail = body.guardianEmail ? email(body.guardianEmail) : "";
   if (body.classIds !== undefined) {
     const wanted = idList(body.classIds, "Class list", 50);
     await requireClasses(context, wanted);
@@ -36,4 +38,13 @@ export const PATCH = route(async (request, params: { params: Promise<{ id: strin
     ]);
   }
   return Response.json({ student: studentSummary({ ...student, ...change }) });
+});
+
+/** Deletes a removed student and everything they did, when a family asks for that. */
+export const DELETE = route(async (_request, params: { params: Promise<{ id: string }> }) => {
+  const { c, org } = await requireOwner();
+  const student = await c.students.findOne({ id: (await params.params).id, orgId: org.id, status: "removed" });
+  if (!student) throw notFound("Remove this student first.");
+  await eraseStudent(c, student);
+  return Response.json({ ok: true });
 });

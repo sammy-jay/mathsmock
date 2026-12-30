@@ -1,16 +1,21 @@
 import { useState } from "react";
 
+import PictureField, { pictureOf, type Picture } from "@/components/staff/PictureField";
 import { Dialog } from "@/components/ui";
 import { LETTERS } from "@/lib/exam";
+import { LEVELS } from "@/lib/levels";
+import { uploadPicture } from "@/lib/picture";
 import { messageOf } from "@/lib/request";
 import { subjectsIn, topicsIn, typeOf } from "@/lib/subjects";
-import type { Difficulty, Question, QuestionType } from "@/lib/types";
+import type { Difficulty, Level, Question, QuestionType } from "@/lib/types";
 
 const DIFFICULTIES: Difficulty[] = ["simple", "average", "challenging"];
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { simple: "Simple", average: "Average", challenging: "Challenging" };
-export type QuestionInput = Omit<Question, "id" | "orgId" | "createdBy">;
+export type QuestionInput = Omit<Question, "id" | "orgId" | "createdBy" | "image"> & { image?: { src: string; alt: string } };
 
-export default function QuestionForm({ onClose, onSubmit, question, questions, subject: lockedSubject }: {
+export default function QuestionForm({ level, onClose, onSubmit, question, questions, subject: lockedSubject }: {
+  /** The class to suggest for a new question. */
+  level?: Level;
   onClose: () => void;
   onSubmit: (question: QuestionInput) => Promise<void>;
   /** Given when rewriting a question. */
@@ -24,6 +29,7 @@ export default function QuestionForm({ onClose, onSubmit, question, questions, s
   const [type, setType] = useState<QuestionType>(typeOf(question));
   const [correct, setCorrect] = useState(question?.correctIndex ?? 0);
   const [active, setActive] = useState(question ? question.active : !lockedSubject);
+  const [picture, setPicture] = useState<Picture | null>(pictureOf(question?.image));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const topics = topicsIn(questions, subject);
@@ -35,8 +41,13 @@ export default function QuestionForm({ onClose, onSubmit, question, questions, s
     setSaving(true);
     setError("");
     try {
+      // Sent now and not when it was chosen, so that a picture nobody keeps is never stored.
+      const src = picture?.file ? (await uploadPicture(picture.file)).src : picture?.src;
+      if (src && picture?.file) setPicture({ src, alt: picture.alt });
       await onSubmit({
+        ...(src ? { image: { src, alt: picture?.alt.trim() ?? "" } } : {}),
         subject: subject.trim(),
+        ...(text("level") ? { level: text("level") as Level } : {}),
         type,
         difficulty: text("difficulty") as Difficulty,
         topic: text("topic"),
@@ -67,10 +78,12 @@ export default function QuestionForm({ onClose, onSubmit, question, questions, s
           <div className="field"><label htmlFor="q-topic">Topic</label><input autoComplete="off" className="input" id="q-topic" defaultValue={question?.topic} list="q-topics" maxLength={80} name="topic" required /></div>
           <datalist id="q-subjects">{subjects.map((item) => <option key={item} value={item} />)}</datalist>
           <datalist id="q-topics">{topics.map((item) => <option key={item} value={item} />)}</datalist>
+          <div className="field"><label htmlFor="q-level">Class</label><select className="input" defaultValue={question ? question.level ?? "" : level ?? ""} id="q-level" name="level"><option value="">Any class</option>{LEVELS.map((item) => <option key={item}>{item}</option>)}</select></div>
           <div className="field"><label htmlFor="q-type">Section</label><select className="input" id="q-type" onChange={(event) => setType(event.target.value as QuestionType)} value={type}><option value="mcq">Objective (multiple choice)</option><option value="theory">Theory (written answer)</option></select></div>
           <div className="field"><label htmlFor="q-difficulty">Difficulty</label><select className="input" defaultValue={question?.difficulty ?? "average"} id="q-difficulty" name="difficulty">{DIFFICULTIES.map((item) => <option key={item} value={item}>{DIFFICULTY_LABEL[item]}</option>)}</select></div>
         </div>
         <div className="field"><label htmlFor="q-prompt">Question</label><textarea className="input exam-text" defaultValue={question?.prompt} id="q-prompt" maxLength={1000} name="prompt" required rows={3} /></div>
+        <PictureField onChange={setPicture} picture={picture} />
         {type === "mcq" ? (
           <fieldset className="option-inputs">
             <legend>Options. Shade the correct one.</legend>
@@ -82,7 +95,7 @@ export default function QuestionForm({ onClose, onSubmit, question, questions, s
             ))}
           </fieldset>
         ) : (
-          <div className="field"><label htmlFor="q-marks">Marks available</label><input className="input input-short" defaultValue={question?.marks ?? 5} id="q-marks" max={20} min={1} name="marks" required type="number" /></div>
+          <div className="field"><label htmlFor="q-marks">Marks available</label><input className="input input-short" defaultValue={question?.marks ?? 5} id="q-marks" max={100} min={1} name="marks" required type="number" /></div>
         )}
         <div className="field">
           <label htmlFor="q-working">{type === "theory" ? "Mark scheme" : "Working"}</label>

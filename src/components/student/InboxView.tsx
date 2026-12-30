@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import Conversation from "@/components/Conversation";
+import { Pill } from "@/components/motion";
 import { Empty } from "@/components/ui";
 import type { StudentData } from "@/lib/types";
 
@@ -25,7 +26,7 @@ export default function InboxView({ data, onRead, onSend }: { data: StudentData;
         <section className="panel panel-flush">
           {people.size > 1 && (
             <div aria-label="Teacher" className="segments inbox-people" role="group">
-              {[...people].map(([id, name]) => <button aria-pressed={id === openId} key={id} onClick={() => setPicked(id)} type="button">{name}{unreadFrom(id) > 0 && <> <span className="num">{unreadFrom(id)}</span></>}</button>)}
+              {[...people].map(([id, name]) => <button aria-pressed={id === openId} key={id} onClick={() => setPicked(id)} type="button">{id === openId && <Pill group="inbox-teacher" />}{name}{unreadFrom(id) > 0 && <> <span className="num">{unreadFrom(id)}</span></>}</button>)}
             </div>
           )}
           <Conversation

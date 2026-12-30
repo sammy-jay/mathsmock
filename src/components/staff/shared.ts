@@ -4,7 +4,7 @@ import type { Attempt, AttemptSummary, DashboardData, Exam, LiveAttempt } from "
 /** The dashboard loads the most recent attempts up to this many. */
 export const ATTEMPT_LIMIT = 500;
 
-export type StaffTab = "overview" | "exams" | "live" | "results" | "classes" | "students" | "questions" | "messages" | "team" | "settings";
+export type StaffTab = "overview" | "exams" | "live" | "results" | "classes" | "students" | "questions" | "messages" | "team" | "billing" | "settings";
 
 /** Runs a change, then reloads the dashboard. Throws what went wrong, so that forms can show it. */
 export type Save = <T>(action: () => Promise<T>, done?: string) => Promise<T>;

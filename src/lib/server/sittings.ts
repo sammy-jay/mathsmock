@@ -5,7 +5,7 @@ import { snapshot } from "@/lib/server/bank";
 import { mark } from "@/lib/server/marking";
 import type { StudentContext } from "@/lib/server/session";
 import { withoutAnswers } from "@/lib/server/student-view";
-import { typeOf } from "@/lib/subjects";
+import { subjectName, typeOf } from "@/lib/subjects";
 import type { Attempt, Exam, ExamRules, Question, Sitting } from "@/lib/types";
 
 export function newAttempt(
@@ -58,8 +58,8 @@ export function sittingFor(attempt: Attempt, rules: ExamRules): Sitting {
   return {
     attemptId: attempt.id,
     examId: attempt.examId,
-    title: attempt.title ?? attempt.subject,
-    subject: attempt.subject,
+    title: attempt.title ?? subjectName(attempt.subject),
+    subject: subjectName(attempt.subject),
     questions: (attempt.questionSnapshots ?? []).map(withoutAnswers),
     orders: attempt.optionOrders ?? {},
     answers: attempt.answers,

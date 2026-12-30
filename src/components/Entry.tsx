@@ -16,6 +16,7 @@ export default function Entry({ children, line, link, support }: { children: Rea
       <div className="entry-side">
         <header className="entry-bar"><Brand />{link && <Link className="link" href={link.href}>{link.label}</Link>}</header>
         {children}
+        <footer className="entry-foot"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></footer>
       </div>
     </main>
   );

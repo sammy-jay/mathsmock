@@ -17,7 +17,7 @@ export function route<Context>(handler: (request: Request, context: Context) => 
       return await handler(request, context);
     } catch (error) {
       if (error instanceof HttpError) return Response.json({ error: error.message }, { status: error.status });
-      return databaseErrorResponse(error);
+      return databaseErrorResponse(error, `${request.method} ${new URL(request.url).pathname}`);
     }
   };
 }

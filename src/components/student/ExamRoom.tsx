@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowRight, Clock3, Flag } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import QuestionPicture from "@/components/QuestionPicture";
 import { Brand, Dialog } from "@/components/ui";
 import { formatClock, isAnswered, LETTERS, plural } from "@/lib/exam";
 import { typeOf } from "@/lib/subjects";
@@ -19,6 +20,8 @@ export type Submission = {
 // Anything inside this window is one incident, so it costs one warning.
 const SAME_INCIDENT_MS = 2000;
 const SAVE_DELAY_MS = 600;
+/** A passage to read is set smaller than a one-line question. */
+const LONG_PROMPT = 320;
 
 export default function ExamRoom({
   notice,
@@ -111,7 +114,8 @@ export default function ExamRoom({
   useEffect(() => {
     if (dialogOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLTextAreaElement) return;
+      // With a picture open on top, a stray key must not answer the question underneath.
+      if (event.target instanceof HTMLTextAreaElement || document.querySelector("dialog[open]")) return;
       const key = event.key.toLowerCase();
       if (event.ctrlKey || event.metaKey) {
         if (["c", "v", "x"].includes(key)) event.preventDefault();
@@ -128,6 +132,11 @@ export default function ExamRoom({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [dialogOpen, index, isTheory, order, questions.length, updateAnswer]);
+
+  // Every picture is fetched at the start, so that a connection lost later can't hide one.
+  useEffect(() => {
+    for (const { image } of questions) if (image) new Image().src = image.src;
+  }, [questions]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -188,7 +197,8 @@ export default function ExamRoom({
             </button>
           </div>
           <p className="paper-topic">{question.topic}{isTheory && ` · ${plural(question.marks ?? 1, "mark")}`}</p>
-          <p className="exam-text paper-prompt">{question.prompt}</p>
+          <p className={`exam-text paper-prompt ${question.prompt.length > LONG_PROMPT ? "paper-prompt-long" : ""}`}>{question.prompt}</p>
+          <QuestionPicture image={question.image} key={`picture-${question.id}`} />
           {isTheory ? (
             <div className="field" key={question.id}>
               <label htmlFor="theory-answer">Your answer, with working</label>

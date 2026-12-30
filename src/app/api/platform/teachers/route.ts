@@ -3,6 +3,7 @@ import type { Filter } from "mongodb";
 import { inviteStaff, staffSummary } from "@/lib/server/accounts";
 import { email, oneOf, readBody, route, text } from "@/lib/server/http";
 import { AWAY_DAYS, organizationNames, readQuery, requireOrganization, searchFilter } from "@/lib/server/people";
+import { sendInvite } from "@/lib/server/invites";
 import { requirePlatformOwner } from "@/lib/server/session";
 import type { ClassGroup, PeoplePage, PlatformTeacher, Staff } from "@/lib/types";
 
@@ -48,11 +49,11 @@ export const POST = route(async (request) => {
   const c = await requirePlatformOwner();
   const body = await readBody(request);
   const organization = await requireOrganization(c, text(body.orgId, "Account", 100));
-  const { staff, token } = await inviteStaff(c, {
+  const staff = await inviteStaff(c, {
     orgId: organization.id,
     name: text(body.name, "Name", 80),
     email: email(body.email),
     role: oneOf(body.role ?? "teacher", "role", ["teacher", "owner"] as const),
   });
-  return Response.json({ teacher: staffSummary(staff), token }, { status: 201 });
+  return Response.json({ teacher: staffSummary(staff), ...(await sendInvite(c, staff, organization.name)) }, { status: 201 });
 });

@@ -1,21 +1,25 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
+import { Track } from "@/components/motion";
 import { ACCOUNT_STATES, formatDay, isNearlyFull, stateOf, type AccountState, type Change, type LinkOffer } from "@/components/platform/shared";
 import { Dialog, Empty, Person } from "@/components/ui";
+import { billingState } from "@/lib/billing";
 import { plural } from "@/lib/exam";
 import { KIND_LABEL, KINDS } from "@/lib/labels";
 import { messageOf, request } from "@/lib/request";
-import type { AccessRequest, OrganizationKind, OrganizationSummary, PlatformData } from "@/lib/types";
+import type { AccessRequest, OrganizationKind, OrganizationSummary, PlatformData, SignInLink } from "@/lib/types";
 
-const STATE_TAG: Record<AccountState, string> = { Active: "tag-strong", Paused: "tag-weak", Quiet: "", "Waiting for the owner": "tag-building" };
+const STATE_TAG: Record<AccountState, string> = { Active: "tag-strong", Paused: "tag-weak", Ended: "tag-weak", Quiet: "", "Waiting for the owner": "tag-building" };
+/** The end date as a date field needs it. */
+const dayInLagos = (value: string | undefined): string => value ? new Date(new Date(value).getTime() + 3_600_000).toISOString().slice(0, 10) : "";
 const SORTS = ["Newest", "Name", "Most students", "Recently active"] as const;
 const ANY = "any";
 
 export const Usage = ({ account }: { account: OrganizationSummary }) => (
   <span className={`usage ${isNearlyFull(account) ? "usage-full" : ""}`}>
     <span className="num">{account.students} of {account.studentLimit}</span>
-    <span className="topic-track"><span style={{ width: `${Math.min(100, (account.students / account.studentLimit) * 100)}%` }} /></span>
+    <Track percent={Math.min(100, (account.students / account.studentLimit) * 100)} />
   </span>
 );
 
@@ -86,8 +90,8 @@ export function CreateAccount({ from, onChange, onClose, onLink }: { from?: Acce
     setError("");
     setSaving(true);
     try {
-      const { token } = await onChange(() => request<{ token: string }>("/api/platform/organizations", "POST", { ...values, studentLimit: Number(values.studentLimit), requestId: from?.id }));
-      onLink({ person: String(values.ownerName), organization: String(values.name), token, fresh: true });
+      const { emailed, token } = await onChange(() => request<SignInLink>("/api/platform/organizations", "POST", { ...values, studentLimit: Number(values.studentLimit), requestId: from?.id }));
+      onLink({ person: String(values.ownerName), email: String(values.ownerEmail), organization: String(values.name), token, emailed, fresh: true });
     } catch (reason) {
       setError(messageOf(reason));
       setSaving(false);
@@ -113,10 +117,11 @@ export function CreateAccount({ from, onChange, onClose, onLink }: { from?: Acce
   );
 }
 
-export function ManageAccount({ account, earlier, onChange, onClose, onLink, onPeople }: {
+export function ManageAccount({ account, earlier, now, onChange, onClose, onLink, onPeople }: {
   account: OrganizationSummary;
   /** Records from before accounts existed, while there are still some to move. */
   earlier: PlatformData["earlier"] | null;
+  now: number;
   onChange: Change;
   onClose: () => void;
   onLink: (offer: LinkOffer) => void;
@@ -124,12 +129,14 @@ export function ManageAccount({ account, earlier, onChange, onClose, onLink, onP
 }) {
   const [name, setName] = useState(account.name);
   const [limit, setLimit] = useState(String(account.studentLimit));
+  const [until, setUntil] = useState(dayInLagos(account.paidUntil));
+  const [typed, setTyped] = useState("");
   const [confirming, setConfirming] = useState<"pause" | "move" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const url = `/api/platform/organizations/${account.id}`;
   const active = account.status === "active";
-  const changed = name.trim() !== account.name || limit !== String(account.studentLimit);
+  const changed = name.trim() !== account.name || limit !== String(account.studentLimit) || until !== dayInLagos(account.paidUntil);
   const attempt = async (action: () => Promise<void>) => {
     setBusy(true);
     setError("");
@@ -143,8 +150,8 @@ export function ManageAccount({ account, earlier, onChange, onClose, onLink, onP
   };
   const run = (action: () => Promise<unknown>, done: string) => attempt(async () => { await onChange(action, done); onClose(); });
   const link = (owner: OrganizationSummary["owners"][number]) => attempt(async () => {
-    const { token } = await request<{ token: string }>(`/api/platform/teachers/${owner.id}/link`, "POST");
-    onLink({ person: owner.name, organization: account.name, token, fresh: owner.status === "invited" });
+    const link = await request<SignInLink>(`/api/platform/teachers/${owner.id}/link`, "POST");
+    onLink({ ...link, person: owner.name, email: owner.email, organization: account.name, fresh: owner.status === "invited" });
   });
   return (
     <Dialog description={`${KIND_LABEL[account.kind]}, since ${formatDay(account.createdAt)}. Student IDs start with ${account.code}.`} onClose={onClose} title={account.name} wide>
@@ -162,10 +169,11 @@ export function ManageAccount({ account, earlier, onChange, onClose, onLink, onP
           <button className="btn btn-outline" onClick={() => onPeople("students")} type="button">See students</button>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <form className="form" onSubmit={(event) => { event.preventDefault(); void run(() => request(url, "PATCH", { name, studentLimit: Number(limit) }), `${name.trim()} is up to date.`); }}>
+        <form className="form" onSubmit={(event) => { event.preventDefault(); void run(() => request(url, "PATCH", { name, studentLimit: Number(limit), ...(until === dayInLagos(account.paidUntil) ? {} : { paidUntil: until || null }) }), `${name.trim()} is up to date.`); }}>
           <div className="form-pair">
             <div className="field"><label htmlFor="m-name">Account name</label><input className="input" id="m-name" maxLength={120} onChange={(event) => setName(event.target.value)} required value={name} /></div>
             <div className="field"><label htmlFor="m-limit">Student limit</label><input className="input" id="m-limit" max={20000} min={1} onChange={(event) => setLimit(event.target.value)} required type="number" value={limit} /></div>
+            <div className="field"><label htmlFor="m-until">Paid until</label><input className="input" id="m-until" onChange={(event) => setUntil(event.target.value)} type="date" value={until} /><small>{until ? account.paidUntil && ["grace", "ended"].includes(billingState(account, now)) ? "This has passed. New exams, students and practice stop a week after it." : "Invoices move this by themselves when they’re paid." : "Empty means no end date."}</small></div>
           </div>
           <div><button className="btn btn-primary" disabled={busy || !changed} type="submit">Save changes</button></div>
         </form>
@@ -197,6 +205,14 @@ export function ManageAccount({ account, earlier, onChange, onClose, onLink, onP
             type="button"
           >{active ? confirming === "pause" ? `Yes, pause ${account.name}` : "Pause account" : "Turn back on"}</button>
         </section>
+        {!active && (
+          <form className="form-section" onSubmit={(event) => { event.preventDefault(); void run(() => request(url, "DELETE", { name: typed }), `${account.name} has been deleted.`); }}>
+            <h3>Delete this account for good</h3>
+            <p>Deletes its {plural(account.students, "student")}, teachers, classes, exams, questions, pictures and results. Invoices are kept for your records. This can’t be undone.</p>
+            <div className="field"><label htmlFor="m-delete">Type {account.name} to confirm</label><input autoComplete="off" className="input" id="m-delete" onChange={(event) => setTyped(event.target.value)} value={typed} /></div>
+            <button className="btn btn-danger" disabled={busy || typed !== account.name} type="submit">Delete for good</button>
+          </form>
+        )}
       </div>
     </Dialog>
   );

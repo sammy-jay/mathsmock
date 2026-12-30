@@ -1,7 +1,9 @@
-import { bankFor } from "@/lib/server/bank";
+import { ownQuestions } from "@/lib/server/bank";
 import { staffSummary, studentSummary } from "@/lib/server/accounts";
+import { mailReady } from "@/lib/server/config";
 import { route } from "@/lib/server/http";
 import { attemptScope, classScope, examScope, requireStaff, studentScope } from "@/lib/server/session";
+import { withSubjectName } from "@/lib/subjects";
 import type { AttemptSummary, ClassGroup, DashboardData, Exam, Staff, Student, TeacherMessage } from "@/lib/types";
 
 const ATTEMPTS = 500;
@@ -18,7 +20,7 @@ export const GET = route(async () => {
     c.attempts.find({ ...(await attemptScope(context)), status: "completed" })
       .project<AttemptSummary>({ _id: 0, answers: 0, questionSnapshots: 0, optionOrders: 0 })
       .sort({ createdAt: -1 }).limit(ATTEMPTS).toArray(),
-    bankFor(c, org),
+    ownQuestions(c, org),
     c.messages.find({ orgId: org.id, staffId: staff.id }).project<TeacherMessage>(plain).sort({ createdAt: -1 }).limit(500).toArray(),
     c.students.countDocuments({ orgId: org.id, status: "active" }),
     c.attempts.aggregate<{ _id: string; count: number }>([
@@ -30,16 +32,18 @@ export const GET = route(async () => {
   const visibleClasses = new Set(classes.map((item) => item.id));
   const data: DashboardData = {
     me: { id: staff.id, name: staff.name, email: staff.email, role: staff.role },
-    organization: { id: org.id, name: org.name, kind: org.kind, studentLimit: org.studentLimit, settings: org.settings, activeStudents },
+    organization: { id: org.id, name: org.name, kind: org.kind, studentLimit: org.studentLimit, settings: org.settings, activeStudents, paidUntil: org.paidUntil },
+    email: mailReady(),
     staff: team.map(staffSummary),
     classes,
     students: students.map((student) => ({
       ...studentSummary(student),
       classIds: student.classIds.filter((id) => visibleClasses.has(id)),
     })),
-    exams: exams.map((exam) => ({ ...exam, sat: satById.get(exam.id) ?? 0 })),
-    attempts,
+    exams: exams.map((exam) => ({ ...withSubjectName(exam), sat: satById.get(exam.id) ?? 0 })),
+    attempts: attempts.map(withSubjectName),
     questions,
+    hiddenQuestionIds: org.hiddenQuestionIds,
     messages,
   };
   return Response.json(data);

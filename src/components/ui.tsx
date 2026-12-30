@@ -1,9 +1,11 @@
 "use client";
 
-import { X } from "lucide-react";
+import { CircleAlert, CircleCheck, X } from "lucide-react";
+import { AnimatePresence, motion, stagger, useIsPresent } from "motion/react";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { Count, enter, EASE, SPRING, Track, useEntrance } from "@/components/motion";
 import { BAND_LABEL, bandOf, type TopicScore } from "@/lib/exam";
 
 export function Brand({ href = "/" }: { href?: string }) {
@@ -45,13 +47,16 @@ export function Person({ detail, name }: { detail?: ReactNode; name: string }) {
 /** A score as a ring that fills up. The number inside carries the meaning. */
 export function Ring({ percent, size = 120 }: { percent: number; size?: number }) {
   const length = 2 * Math.PI * 45;
+  const filled = (percent / 100) * length;
+  const ref = useRef<HTMLSpanElement>(null);
+  useEntrance(ref, (root) => enter(root.querySelectorAll("circle + circle"), { strokeDashoffset: [`${filled}`, "0"] }, { duration: 1 }, root), percent);
   return (
-    <span className="score-ring" style={{ width: size, height: size }}>
+    <span className="score-ring" ref={ref} style={{ width: size, height: size }}>
       <svg aria-hidden="true" viewBox="0 0 100 100">
         <circle cx="50" cy="50" r="45" />
-        {percent > 0 && <circle cx="50" cy="50" r="45" strokeDasharray={`${(percent / 100) * length} ${length}`} />}
+        {percent > 0 && <circle cx="50" cy="50" r="45" strokeDasharray={`${filled} ${length}`} />}
       </svg>
-      <strong className="num" style={{ fontSize: size * 0.27 }}>{percent}%</strong>
+      <strong className="num" style={{ fontSize: size * 0.27 }}><Count suffix="%" value={percent} /></strong>
     </span>
   );
 }
@@ -68,6 +73,73 @@ export function Notice({ notice, onDismiss }: { notice: NoticeState; onDismiss: 
   );
 }
 
+const TOAST_MS = 6000;
+
+/** The result of something just done. Good news leaves by itself, problems wait to be read. */
+export function Toast({ notice, onDismiss }: { notice: NoticeState; onDismiss: () => void }) {
+  return <AnimatePresence>{notice && <ToastCard key={notice.text} notice={notice} onDismiss={onDismiss} />}</AnimatePresence>;
+}
+
+function ToastCard({ notice, onDismiss }: { notice: NonNullable<NoticeState>; onDismiss: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const dismiss = useRef(onDismiss);
+  const [held, setHeld] = useState(false);
+  const leaves = notice.kind === "success" && !held;
+  useEffect(() => { dismiss.current = onDismiss; });
+  // A popover sits above an open dialog, which would otherwise cover it.
+  useEffect(() => { ref.current?.showPopover?.(); }, []);
+  useEffect(() => {
+    if (!leaves) return;
+    const timer = window.setTimeout(() => dismiss.current(), TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaves]);
+  return (
+    <motion.div
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      className={`notice toast notice-${notice.kind}`}
+      exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.16 } }}
+      initial={{ opacity: 0, y: 28, scale: 0.96 }}
+      onBlur={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      popover="manual"
+      ref={ref}
+      role={notice.kind === "error" ? "alert" : "status"}
+      transition={SPRING}
+    >
+      {notice.kind === "error" ? <CircleAlert aria-hidden="true" size={21} /> : <CircleCheck aria-hidden="true" size={21} />}
+      <span>{notice.text}</span>
+      <button aria-label="Dismiss" className="btn-icon" onClick={onDismiss} type="button"><X size={19} /></button>
+    </motion.div>
+  );
+}
+
+/** A row of answer bubbles being shaded, for a wait that fills the screen. */
+export function Loader({ label }: { label: string }) {
+  return (
+    <div className="screen-loader" role="status">
+      <div className="loader"><span aria-hidden="true">{["A", "B", "C", "D"].map((letter) => <i className="bubble" key={letter}>{letter}</i>)}</span>{label}</div>
+    </div>
+  );
+}
+
+/** The outline of a page while its contents load. */
+export function Skeleton({ label, rows }: { label: string; rows?: number }) {
+  return (
+    <div className="skeleton" role="status">
+      <span className="sr-only">{label}</span>
+      {rows ? Array.from({ length: rows }, (_, index) => <i className="skeleton-row" key={index} />) : (
+        <>
+          <i className="skeleton-hero" />
+          <div className="stats"><i /><i /><i /><i /></div>
+          <div className="two-up"><i className="skeleton-panel" /><i className="skeleton-panel" /></div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Empty({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return <div className="empty"><h3>{title}</h3><p>{children}</p>{action}</div>;
 }
@@ -79,13 +151,15 @@ export function ScoreTag({ percent }: { percent: number | null }) {
 
 /**
  * A modal built on the native dialog element, which supplies the focus trap
- * and keeps working while an exam is in full screen.
+ * and keeps working while an exam is in full screen. Put it in an
+ * AnimatePresence to have it leave as smoothly as it arrives.
  */
 export function Dialog({
   children,
   description,
   dismissible = true,
   onClose,
+  opened = false,
   title,
   wide = false,
 }: {
@@ -93,10 +167,14 @@ export function Dialog({
   description?: ReactNode;
   dismissible?: boolean;
   onClose: () => void;
+  /** Takes over from a dialog already on screen, so it doesn't arrive again. */
+  opened?: boolean;
   title: ReactNode;
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const present = useIsPresent();
+  const away = wide ? { opacity: 0, x: 90 } : { opacity: 0, y: 18, scale: 0.97 };
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -104,9 +182,14 @@ export function Dialog({
   }, []);
 
   return (
-    <dialog
+    <motion.dialog
+      animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+      aria-hidden={present ? undefined : true}
       aria-labelledby="dialog-title"
-      className={`dialog ${wide ? "dialog-wide" : ""}`}
+      className={`dialog ${wide ? "dialog-wide" : ""} ${present ? "" : "dialog-leaving"}`}
+      exit={{ ...away, transition: { duration: 0.16, ease: "easeIn" } }}
+      inert={!present}
+      initial={opened ? false : away}
       onCancel={(event) => {
         event.preventDefault();
         if (dismissible) onClose();
@@ -115,6 +198,7 @@ export function Dialog({
         if (dismissible && event.target === event.currentTarget) onClose();
       }}
       ref={ref}
+      transition={{ duration: 0.28, ease: EASE }}
     >
       <header className="dialog-head">
         <div>
@@ -124,7 +208,7 @@ export function Dialog({
         {dismissible && <button aria-label="Close" className="btn-icon" onClick={onClose} type="button"><X size={22} /></button>}
       </header>
       <div className="dialog-body">{children}</div>
-    </dialog>
+    </motion.dialog>
   );
 }
 
@@ -149,8 +233,10 @@ export function ColumnChart({
   ticks: number[];
 }) {
   const labelEvery = Math.ceil(data.length / 10);
+  const ref = useRef<HTMLElement>(null);
+  useEntrance(ref, (root) => enter(root.querySelectorAll(".column-bar"), { transform: ["scaleY(0)", "scaleY(1)"] }, { duration: 0.6, delay: stagger(0.035) }, root));
   return (
-    <figure aria-label={caption} className="columns" style={{ margin: 0 }}>
+    <figure aria-label={caption} className="columns" ref={ref} style={{ margin: 0 }}>
       <div aria-hidden="true" className="columns-axis" style={{ height }}>
         {ticks.map((tick) => <span key={tick} style={{ bottom: `${(tick / max) * 100}%` }}>{tick}{suffix}</span>)}
       </div>
@@ -175,7 +261,7 @@ export function ColumnChart({
 export function TopicBars({ columns = false, scores }: { columns?: boolean; scores: TopicScore[] }) {
   return (
     <ul className={`topics ${columns ? "topics-columns" : ""}`}>
-      {scores.map(({ topic, percent, earned, total }) => (
+      {scores.map(({ topic, percent, earned, total }, index) => (
         <li key={topic} title={total ? `${earned} of ${total} marks` : undefined}>
           <div className="topic-line">
             <span>{topic}</span>
@@ -183,7 +269,7 @@ export function TopicBars({ columns = false, scores }: { columns?: boolean; scor
               ? <span className="hint">Not tried yet</span>
               : <span className="num"><span className={`tag tag-${bandOf(percent)}`}>{BAND_LABEL[bandOf(percent)]}</span>{percent}%</span>}
           </div>
-          <div className="topic-track"><span style={{ width: `${percent ?? 0}%` }} /></div>
+          <Track delay={Math.min(index, 8) * 0.05} percent={percent ?? 0} />
         </li>
       ))}
     </ul>

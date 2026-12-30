@@ -1,7 +1,9 @@
 import { questionsById } from "@/lib/server/bank";
+import { requirePaid } from "@/lib/server/billing";
 import { requireClasses } from "@/lib/server/classes";
 import { badRequest, flag, HttpError, idList, integer, notFound, oneOf, text } from "@/lib/server/http";
 import { examScope, type StaffContext } from "@/lib/server/session";
+import { withSubjectName } from "@/lib/subjects";
 import type { Exam, ExamInput } from "@/lib/types";
 
 const MAX_QUESTIONS = 100;
@@ -39,6 +41,8 @@ export async function readExam(context: StaffContext, body: Record<string, unkno
     throw badRequest("One of the chosen questions no longer exists. Take it out and save again.");
   }
   if (exam.status === "published") {
+    // An exam that is already out can still be changed, so that nobody is stuck halfway through one.
+    if (existing?.status !== "published") requirePaid(context.org);
     if (!exam.questionIds.length) throw badRequest("Add at least one question before publishing.");
     if (!exam.classIds.length) throw badRequest("Choose at least one class before publishing.");
   }
@@ -48,7 +52,7 @@ export async function readExam(context: StaffContext, body: Record<string, unkno
 export async function findExam(context: StaffContext, id: string): Promise<Exam> {
   const exam = await context.c.exams.findOne({ ...examScope(context), id }, { projection: { _id: 0 } });
   if (!exam) throw notFound("Exam not found.");
-  return exam;
+  return withSubjectName(exam);
 }
 
 /** Once somebody has started, the paper has to stay the same for everybody else. */

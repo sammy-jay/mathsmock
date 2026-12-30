@@ -1,6 +1,6 @@
 import { averageOf, percentOf, plural } from "@/lib/exam";
 import { subjectOf, typeOf } from "@/lib/subjects";
-import type { Attempt, AttemptSummary, ClassGroup, DashboardData, ExamSummary, Question, StudentSummary } from "@/lib/types";
+import type { Attempt, AttemptSummary, BankItem, ClassGroup, DashboardData, ExamSummary, StudentSummary } from "@/lib/types";
 
 const DAY_MS = 86_400_000;
 const LOW_AVERAGE = 50;
@@ -113,7 +113,7 @@ export function lastWeek(attempts: Pick<Attempt, "createdAt">[], now: number): D
 export type Focus = { subject: string; topic: string; percent: number; missed: number; questions: number };
 
 /** The topic with the lowest score that the student can practise now. */
-export function topicToWorkOn(attempts: Attempt[], bank: Question[]): Focus | null {
+export function topicToWorkOn(attempts: Attempt[], bank: BankItem[]): Focus | null {
   const totals = new Map<string, { subject: string; topic: string; earned: number; total: number }>();
   for (const attempt of attempts) {
     for (const mark of attempt.topicMarks ?? []) {
@@ -128,7 +128,7 @@ export function topicToWorkOn(attempts: Attempt[], bank: Question[]): Focus | nu
       topic,
       percent: total ? Math.round((earned / total) * 100) : 100,
       missed: total - earned,
-      questions: bank.filter((question) => question.active && subjectOf(question) === subject && question.topic === topic && typeOf(question) === "mcq").length,
+      questions: bank.filter((question) => subjectOf(question) === subject && question.topic === topic && typeOf(question) === "mcq").length,
     }))
     .filter((focus) => focus.percent < 75 && focus.questions > 0)
     .sort((first, second) => first.percent - second.percent || second.missed - first.missed)[0] ?? null;

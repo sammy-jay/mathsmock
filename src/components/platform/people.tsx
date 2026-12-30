@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 
+import { Skeleton } from "@/components/ui";
 import { messageOf, request, RequestError } from "@/lib/request";
 import type { OrganizationSummary, PeoplePage } from "@/lib/types";
 
@@ -64,7 +65,7 @@ export function PeopleTable<T>({ children, empty, headings, onPage, page: { erro
   query: PeopleQuery;
 }) {
   if (error) return <p className="panel-pad form-error" role="alert">{error}</p>;
-  if (!page) return <p className="panel-pad hint" role="status">Loading…</p>;
+  if (!page) return <Skeleton label="Loading…" rows={6} />;
   if (!page.people.length) return empty;
   const first = query.page * page.pageSize;
   return (

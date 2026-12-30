@@ -1,3 +1,36 @@
+import { biologyQuestions } from "@/lib/bank/biology";
+import { chemistryQuestions } from "@/lib/bank/chemistry";
+import { englishQuestions } from "@/lib/bank/english";
+import { moreMathematicsQuestions } from "@/lib/bank/mathematics";
+import { morePhysicsQuestions } from "@/lib/bank/physics";
+import { withLevels } from "@/lib/bank/levels";
+import { accountingPapers } from "@/lib/bank/papers/accounting";
+import { agriculturePapers } from "@/lib/bank/papers/agriculture";
+import { artsPapers } from "@/lib/bank/papers/arts";
+import { biologyPapers } from "@/lib/bank/papers/biology";
+import { businessPapers } from "@/lib/bank/papers/business";
+import { chemistryPapers } from "@/lib/bank/papers/chemistry";
+import { christianPapers } from "@/lib/bank/papers/christian";
+import { citizenshipPapers } from "@/lib/bank/papers/citizenship";
+import { commercePapers } from "@/lib/bank/papers/commerce";
+import { digitalPapers } from "@/lib/bank/papers/digital";
+import { economicsPapers } from "@/lib/bank/papers/economics";
+import { englishPapers } from "@/lib/bank/papers/english";
+import { furtherMathematicsPapers } from "@/lib/bank/papers/furtherMathematics";
+import { geographyPapers } from "@/lib/bank/papers/geography";
+import { governmentPapers } from "@/lib/bank/papers/government";
+import { healthPapers } from "@/lib/bank/papers/health";
+import { historyPapers } from "@/lib/bank/papers/history";
+import { intermediateSciencePapers } from "@/lib/bank/papers/intermediateScience";
+import { islamicPapers } from "@/lib/bank/papers/islamic";
+import { literaturePapers } from "@/lib/bank/papers/literature";
+import { mathematicsPapers } from "@/lib/bank/papers/mathematics";
+import { physicsPapers } from "@/lib/bank/papers/physics";
+import { socialPapers } from "@/lib/bank/papers/social";
+import { workedFurtherMathematics } from "@/lib/bank/worked/furtherMathematics";
+import { workedMathematics } from "@/lib/bank/worked/mathematics";
+import { workedAccounting, workedBusiness, workedCommerce, workedEconomics } from "@/lib/bank/worked/money";
+import { workedAgriculture, workedChemistry, workedDigital, workedGeography, workedIntermediateScience, workedPhysics } from "@/lib/bank/worked/sciences";
 import { FURTHER_MATH_TOPICS, PHYSICS_TOPICS, SUBJECTS } from "@/lib/subjects";
 import type { Difficulty, Question, QuestionType } from "@/lib/types";
 
@@ -212,9 +245,52 @@ const furtherMathematicsQuestions = [
   furtherMathMcq("FM-020", FURTHER_MATH_TOPICS[4], "challenging", "The roots of 2x² − 7x + 3 = 0 are α and β. Find α² + β².", ["25/4", "29/4", "37/4", "49/4"], 2, "α+β=7/2 and αβ=3/2. Thus α²+β²=(α+β)²−2αβ=49/4−3=37/4."),
 ];
 
+/** Every built-in question. Topics are listed in this order, so a class's questions follow its syllabus. */
 export const seedQuestions: Question[] = [
-  ...mathematicsQuestions,
-  ...physicsMcqQuestions,
-  ...physicsTheoryQuestions,
-  ...furtherMathematicsQuestions,
+  ...withLevels([
+    ...mathematicsQuestions,
+    ...moreMathematicsQuestions,
+    ...physicsMcqQuestions,
+    ...morePhysicsQuestions,
+    ...physicsTheoryQuestions,
+    ...furtherMathematicsQuestions,
+    ...englishQuestions,
+    ...chemistryQuestions,
+    ...biologyQuestions,
+  ]),
+  ...mathematicsPapers,
+  ...workedMathematics,
+  ...englishPapers,
+  ...intermediateSciencePapers,
+  ...workedIntermediateScience,
+  ...physicsPapers,
+  ...workedPhysics,
+  ...chemistryPapers,
+  ...workedChemistry,
+  ...biologyPapers,
+  ...furtherMathematicsPapers,
+  ...workedFurtherMathematics,
+  ...agriculturePapers,
+  ...workedAgriculture,
+  ...digitalPapers,
+  ...workedDigital,
+  ...socialPapers,
+  ...citizenshipPapers,
+  ...historyPapers,
+  ...governmentPapers,
+  ...geographyPapers,
+  ...workedGeography,
+  ...economicsPapers,
+  ...workedEconomics,
+  ...businessPapers,
+  ...workedBusiness,
+  ...commercePapers,
+  ...workedCommerce,
+  ...accountingPapers,
+  ...workedAccounting,
+  ...literaturePapers,
+  ...healthPapers,
+  ...artsPapers,
+  ...christianPapers,
+  ...islamicPapers,
 ];

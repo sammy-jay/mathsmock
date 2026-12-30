@@ -3,10 +3,11 @@ import { createPortal } from "react-dom";
 
 import { downloadCsv } from "@/components/staff/shared";
 import { Dialog } from "@/components/ui";
+import { plural } from "@/lib/exam";
 import type { Credential } from "@/lib/types";
 
 /** The only time PINs are ever shown, on screen and as slips to cut out. */
-export default function Credentials({ credentials, onClose, organization }: { credentials: Credential[]; onClose: () => void; organization: string }) {
+export default function Credentials({ credentials, emailed = 0, onClose, organization }: { credentials: Credential[]; emailed?: number; onClose: () => void; organization: string }) {
   const url = `${window.location.host}/student`;
   return (
     <>
@@ -23,6 +24,7 @@ export default function Credentials({ credentials, onClose, organization }: { cr
             <tbody>{credentials.map((item) => <tr key={item.studentId}><td><strong>{item.name}</strong></td><td className="num">{item.loginId}</td><td className="num pin">{item.pin}</td></tr>)}</tbody>
           </table>
         </div>
+        {emailed > 0 && <p style={{ marginTop: 18 }}><strong>Emailed to {plural(emailed, "parent or guardian", "parents and guardians")}.</strong></p>}
         <p className="hint" style={{ marginTop: 18 }}>Students sign in at {url} with their student ID and PIN.</p>
         <div className="dialog-actions dialog-actions-sticky">
           <button className="btn btn-outline" onClick={() => window.print()} type="button"><Printer aria-hidden="true" size={18} /> Print login slips</button>

@@ -1,28 +1,19 @@
 import "./landing.css";
 
-import { ArrowRight, Download, ShieldAlert } from "lucide-react";
+import { ArrowRight, Download } from "lucide-react";
 import Link from "next/link";
+import { Fragment } from "react";
 
+import ExamTrack from "@/components/landing/ExamTrack";
 import LiveDemo from "@/components/landing/LiveDemo";
+import { Count, Reveal, Track } from "@/components/motion";
 import { Avatar, Brand, Person, Ring } from "@/components/ui";
-import { plural } from "@/lib/exam";
 import { seedQuestions } from "@/lib/questions";
-import { subjectOf, subjectsIn, topicsIn, typeOf } from "@/lib/subjects";
+import { subjectsIn } from "@/lib/subjects";
+import type { Level } from "@/lib/types";
 
 const DEMO_IDS = ["MTH008", "MTH002", "MTH021", "MTH020"];
-const TOPICS_SHOWN = 9;
-
-/** One student's 12-minute exam. Times are in seconds from the start. */
-const EXAM_SECONDS = 720;
-const AWAY = [{ from: 252, to: 260 }, { from: 587, to: 610 }];
-const EXAM_LOG = [
-  { time: "0:00", text: "Exam opens in full screen" },
-  { time: "4:12", text: "Switches to another tab", warning: "Warning 1 of 3" },
-  { time: "4:20", text: "Comes back. The clock kept running" },
-  { time: "9:47", text: "Leaves full screen", warning: "Warning 2 of 3" },
-  { time: "11:30", text: "Submits, 10 of 10 answered" },
-];
-const SUBMITTED = 690;
+const HEADLINE = "Sit the exam before the exam.".split(" ");
 
 const STAFF = [
   { name: "Mrs Adeyemi", classes: "SS3 Gold and SS3 Blue Maths" },
@@ -43,7 +34,7 @@ const WEAK = [{ topic: "Logarithms", percent: 38 }, { topic: "Number Bases", per
 
 const STEPS = [
   { title: "Enrol", copy: "Paste a list of names. Every student gets an ID and a PIN." },
-  { title: "Set", copy: "Pick questions or write your own, choose a class and say when it opens." },
+  { title: "Set", copy: "Pick questions, write your own or bring in a Word file, choose a class and say when it opens." },
   { title: "Sit", copy: "Students sign in and take the paper once, while you watch." },
   { title: "Mark", copy: "Multiple choice marks itself. Written answers wait beside the mark scheme." },
 ];
@@ -51,14 +42,19 @@ const STEPS = [
 const FAQ = [
   { question: "Who can sit an exam?", answer: "Only students you enrol. Each one gets a student ID and a PIN, which you can print as login slips. A set exam opens only for the classes you choose, between the times you choose, once per student." },
   { question: "Can each teacher have their own account?", answer: "Yes. The owner adds teachers and puts them in charge of classes. Each teacher signs in separately, sets exams for their own classes and sees only their own students. The owner sees everything." },
-  { question: "Who can see our questions and results?", answer: "Your own team. Other schools, centres and families can’t see anything of yours. So that we can help someone who is locked out, MathsMock’s administrators can see who is enrolled: names, emails or student IDs, classes, when each person last signed in and how many exams they’ve set or finished. The admin pages don’t show questions, answers or scores." },
+  { question: "Do the questions follow the Nigerian curriculum?", answer: "The subjects are the ones NERDC lists for each class, and the topics come from schemes of work that schools use with them. The questions are our own. They aren’t past papers, and NERDC, WAEC and NECO haven’t reviewed them. A teacher can keep any question out of practice." },
+  { question: "We already have our own questions. Do we type them all in again?", answer: "No. Paste them, or open a Word, Excel or text file. MathsMock finds the questions, options and answers, and you check them before anything is saved. You can add a diagram or graph to any question." },
+  { question: "Who can see our questions and results?", answer: "Your own team. Other schools, centres and families can’t see anything of yours. So that we can help someone who is locked out, MathsMock’s administrators can see who is enrolled: names, emails or student IDs, classes, when each person last signed in and how many exams they’ve set or finished. The admin pages don’t show questions, answers or scores. The privacy policy has the details." },
   { question: "I’m a parent. Is this for me?", answer: "Yes. A family account works the same way on a smaller scale: add your children, let them practise, set them papers and mark the written answers. You can add a tutor too." },
   { question: "Does it use the camera or microphone?", answer: "No. It records when a student leaves full screen or switches away from the exam, and shows the teacher their progress. Nothing else on the device is watched." },
   { question: "What happens if the internet or power goes off?", answer: "Answers are saved as the student works. If the page closes, they sign in again and carry on from the same question, with whatever time is left. If the exam can’t be sent at the end, it stays in the browser until they’re back online." },
   { question: "Can I use it for a university course?", answer: "Yes. Write questions under any course name and topic, multiple choice or written, and set them for a class." },
 ];
 
-const across = (seconds: number) => `${(seconds / EXAM_SECONDS) * 100}%`;
+const HALVES: { caption: string; levels: Level[] }[] = [
+  { caption: "Junior secondary", levels: ["JSS1", "JSS2", "JSS3"] },
+  { caption: "Senior secondary", levels: ["SS1", "SS2", "SS3"] },
+];
 
 export default function LandingPage() {
   const demoQuestions = DEMO_IDS.flatMap((id) => seedQuestions.find((question) => question.id === id) ?? []);
@@ -82,7 +78,7 @@ export default function LandingPage() {
 
       <main>
         <section className="hero">
-          <h1>Sit the exam before the exam.</h1>
+          <h1>{HEADLINE.map((word, index) => <Fragment key={index}><span className="hero-word"><span style={{ animationDelay: `${index * 0.06}s` }}>{word}</span></span> </Fragment>)}</h1>
           <div className="hero-row">
             <p>Timed, proctored exams for schools, tutorial centres and parents. Teachers set the paper, enrolled students sit it, and you see who’s ready.</p>
             <div className="hero-actions">
@@ -94,8 +90,8 @@ export default function LandingPage() {
         <div className="demo-band"><LiveDemo questions={demoQuestions} /></div>
 
         <section className="audience" id="schools">
-          <h2>A private exam hall for whoever you teach</h2>
-          <div className="audience-grid">
+          <Reveal as="h2">A private exam hall for whoever you teach</Reveal>
+          <Reveal className="audience-grid" pick=":scope > *">
             <article className="for-schools">
               <h3>Schools</h3>
               <p>Add your teachers and give each one their classes. They set and mark their own papers while you see results across the whole school.</p>
@@ -111,35 +107,21 @@ export default function LandingPage() {
               <p>Give your children exam practice at home with real timing. See where the marks are going, and bring in a tutor if you want one.</p>
               <div aria-hidden="true" className="sample sample-child"><Ring percent={72} size={92} /><p><strong>Zainab</strong><span>Work on Logarithms next</span></p></div>
             </article>
-          </div>
-          <ol className="how">{STEPS.map((step, index) => <li key={step.title}><span aria-hidden="true" className="bubble bubble-shaded">{index + 1}</span><strong>{step.title}</strong><p>{step.copy}</p></li>)}</ol>
+          </Reveal>
+          <Reveal as="ol" className="how" pick=":scope > *" step={0.14}>{STEPS.map((step, index) => <li key={step.title}><span aria-hidden="true" className="bubble bubble-shaded">{index + 1}</span><strong>{step.title}</strong><p>{step.copy}</p></li>)}</Reveal>
         </section>
 
         <section className="proctoring" id="proctoring">
-          <div className="proctoring-copy">
+          <Reveal className="proctoring-copy" pick=":scope > *">
             <h2>It feels like the hall, because the rules are real</h2>
             <p>The exam fills the screen and the clock doesn’t pause. Every time a student leaves, it’s recorded and they’re told so. At the limit you set, the paper is handed in as it stands.</p>
-          </div>
-          <figure>
-            <figcaption>One student’s 12-minute exam, as an example</figcaption>
-            <div aria-hidden="true" className="track">
-              <span className="track-in" style={{ width: across(SUBMITTED) }} />
-              {AWAY.map((gap, index) => <span className="track-away" key={gap.from} style={{ left: across(gap.from), width: `max(10px, ${across(gap.to - gap.from)})` }}><b>{index + 1}</b></span>)}
-            </div>
-            <ol className="log">
-              {EXAM_LOG.map((entry) => (
-                <li className={entry.warning ? "log-warning" : ""} key={entry.time}>
-                  <span className="num">{entry.time}</span><p>{entry.text}</p>
-                  {entry.warning && <b><ShieldAlert aria-hidden="true" size={17} /> {entry.warning}</b>}
-                </li>
-              ))}
-            </ol>
-          </figure>
+          </Reveal>
+          <ExamTrack />
         </section>
 
         <section className="teachers" id="teachers">
-          <h2>The whole class on one screen</h2>
-          <div className="bento">
+          <Reveal as="h2">The whole class on one screen</Reveal>
+          <Reveal className="bento" pick=":scope > *">
             <article className="bento-live">
               <div><h3>Watch exams as they happen</h3><p>Time left, the question each student is on, what they’ve answered and any warnings.</p></div>
               <ul aria-hidden="true">
@@ -148,14 +130,14 @@ export default function LandingPage() {
                     <Avatar name={student.name} />
                     <span><strong>{student.name}</strong>{student.warning ? <span className="tag tag-alert">1 warning</span> : <span className="hint num">{student.done} of 10</span>}</span>
                     <b className="num">{student.time}</b>
-                    <span className="live-strip">{Array.from({ length: 10 }, (_, index) => <span className={`num ${index < student.done ? "done" : ""} ${index === student.done ? "here" : ""}`} key={index}>{index + 1}</span>)}</span>
+                    <Reveal as="span" className="live-strip" pick=".done" step={0.05}>{Array.from({ length: 10 }, (_, index) => <span className={`num ${index < student.done ? "done" : ""} ${index === student.done ? "here" : ""}`} key={index}>{index + 1}</span>)}</Reveal>
                   </li>
                 ))}
               </ul>
             </article>
             <article className="bento-topics">
               <div><h3>Know what to teach next</h3><p>Scores by topic show where the class is losing marks.</p></div>
-              <ul aria-hidden="true">{WEAK.map((item) => <li key={item.topic}><span>{item.topic}</span><strong className="num">{item.percent}%</strong><span className="topic-track"><span style={{ width: `${item.percent}%` }} /></span></li>)}</ul>
+              <ul aria-hidden="true">{WEAK.map((item) => <li key={item.topic}><span>{item.topic}</span><strong className="num">{item.percent}%</strong><Track percent={item.percent} /></li>)}</ul>
             </article>
             <article className="bento-mark">
               <div><h3>Mark written answers quickly</h3><p>The mark scheme sits right under what the student wrote.</p></div>
@@ -165,46 +147,48 @@ export default function LandingPage() {
               <div><h3>Take the results with you</h3><p>Export any list of scores to a spreadsheet for your records or for parents.</p></div>
               <span aria-hidden="true" className="sample-file"><Download size={22} /> ss3-gold-mock.csv</span>
             </article>
-          </div>
+          </Reveal>
         </section>
 
         <section className="subjects" id="subjects">
-          <h2>Ready to sit today</h2>
-          <ul>
-            {subjectsIn(seedQuestions).map((subject) => {
-              const own = seedQuestions.filter((question) => subjectOf(question) === subject);
-              const theory = own.filter((question) => typeOf(question) === "theory").length;
-              const topics = topicsIn(seedQuestions, subject);
-              return (
-                <li key={subject}>
-                  <strong className="num">{own.length}</strong>
-                  <div><h3>{subject}</h3><p>{plural(own.length, "question")}{theory > 0 && `, ${theory} of them written`}</p></div>
-                  <p className="topic-tags">{topics.slice(0, TOPICS_SHOWN).map((topic) => <span key={topic}>{topic}</span>)}{topics.length > TOPICS_SHOWN && <span>{topics.length - TOPICS_SHOWN} more</span>}</p>
-                </li>
-              );
-            })}
-            <li>
-              <strong aria-hidden="true">+</strong>
-              <div><h3>Your own course</h3><p>As many as you add</p></div>
-              <p>Teachers can write questions for any subject, from an SS3 elective to a first-year university module. Other schools never see them.</p>
-            </li>
-          </ul>
+          <Reveal as="h2">From JSS1 to SS3</Reveal>
+          <Reveal className="subjects-lead">
+            <strong className="num"><Count value={seedQuestions.length} /></strong>
+            <p>questions are ready to use, across {subjectsIn(seedQuestions).length} subjects. Each one is written for a class, on topics that class is taught, with an answer and its working or mark scheme.</p>
+          </Reveal>
+          <Reveal className="subject-tables" pick=":scope > *">
+            {HALVES.map(({ caption, levels }) => (
+              <table key={caption}>
+                <caption>{caption}</caption>
+                <thead><tr><th scope="col">Subject</th>{levels.map((level) => <th className="num" key={level} scope="col">{level}</th>)}</tr></thead>
+                <tbody>
+                  {subjectsIn(seedQuestions.filter((question) => question.level && levels.includes(question.level))).map((subject) => (
+                    <tr key={subject}>
+                      <th scope="row">{subject}</th>
+                      {levels.map((level) => <td className="num" key={level}>{seedQuestions.filter((question) => question.subject === subject && question.level === level).length}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ))}
+          </Reveal>
+          <p className="subjects-own"><strong>Teach something else?</strong> Teachers can write or import questions for any subject, from a trade course to a first-year university module. Other schools never see them.</p>
         </section>
 
         <section className="faq" id="questions">
-          <h2>Before you ask</h2>
+          <Reveal as="h2">Before you ask</Reveal>
           <div>{FAQ.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div>
         </section>
 
         <section className="closing">
-          <h2>The first time should be practice.</h2>
+          <Reveal as="h2">The first time should be practice.</Reveal>
           <Link className="btn btn-large btn-ink" href="/start">Get MathsMock <ArrowRight aria-hidden="true" size={20} /></Link>
         </section>
       </main>
       <footer className="landing-foot">
         <Brand />
         <p>Independent practice material. Not affiliated with any examination board.</p>
-        <nav aria-label="Sign in"><Link href="/student">Student sign-in</Link><Link href="/staff/login">Teacher sign-in</Link></nav>
+        <nav aria-label="More"><Link href="/student">Student sign-in</Link><Link href="/staff/login">Teacher sign-in</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav>
       </footer>
     </div>
   );

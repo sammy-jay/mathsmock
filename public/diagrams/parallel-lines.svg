@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" width="560" height="360" font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#12142b">
+<rect width="560" height="360" fill="#fff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#12142b"/></marker></defs>
+<path d="M60 110L500 110" fill="none" stroke="#12142b" stroke-width="2.5" /><path d="M60 260L500 260" fill="none" stroke="#12142b" stroke-width="2.5" /><path d="M197.4 330L332.6 40" fill="none" stroke="#12142b" stroke-width="2.5" />
+<path d="M430 103l12 7-12 7M430 253l12 7-12 7" fill="none" stroke="#12142b" stroke-width="2.5"/>
+<path d="M265.9 110A34 34 0 0 0 285.6 140.8" fill="none" stroke="#2540f0" stroke-width="2.5"/><path d="M244.4 229.2A34 34 0 0 0 196 260" fill="none" stroke="#2540f0" stroke-width="2.5"/>
+<text x="241.9" y="146" text-anchor="middle" fill="#2540f0">65°</text><text x="190" y="224" text-anchor="middle" fill="#2540f0" font-style="italic" font-size="24">x</text>
+</svg>

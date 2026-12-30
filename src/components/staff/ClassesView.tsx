@@ -1,11 +1,13 @@
 import { Plus } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 
 import type { Save } from "@/components/staff/shared";
 import { Dialog, Empty } from "@/components/ui";
 import { plural } from "@/lib/exam";
+import { guessLevel, LEVELS, levelOf } from "@/lib/levels";
 import { messageOf, request } from "@/lib/request";
-import type { ClassGroup, DashboardData } from "@/lib/types";
+import type { ClassGroup, DashboardData, Level } from "@/lib/types";
 
 export default function ClassesView({ data, onSave, onStudents }: { data: DashboardData; onSave: Save; onStudents: (classId: string) => void }) {
   const [editing, setEditing] = useState<ClassGroup | "new" | null>(null);
@@ -27,6 +29,7 @@ export default function ClassesView({ data, onSave, onStudents }: { data: Dashbo
               <article className="panel card" key={item.id}>
                 <h2>{item.name}</h2>
                 <dl>
+                  <div><dt>Year</dt><dd>{levelOf(item) ?? "Mixed"}</dd></div>
                   <div><dt>Students</dt><dd className="num">{students}</dd></div>
                   <div><dt>{isOwner ? "Exams set" : "Exams you’ve set"}</dt><dd className="num">{exams}</dd></div>
                   {isOwner && <div><dt>Taught by</dt><dd>{teachers.length ? teachers.join(", ") : <span className="tag tag-building">Nobody yet</span>}</dd></div>}
@@ -46,13 +49,16 @@ export default function ClassesView({ data, onSave, onStudents }: { data: Dashbo
             : <Empty title="You don’t teach a class yet">Ask the account owner to add you to a class. Its students then appear here.</Empty>}
         </section>
       )}
-      {editing && <ClassForm data={data} group={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSave={onSave} />}
+      <AnimatePresence>{editing && <ClassForm data={data} group={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSave={onSave} />}</AnimatePresence>
     </>
   );
 }
 
 function ClassForm({ data, group, onClose, onSave }: { data: DashboardData; group?: ClassGroup; onClose: () => void; onSave: Save }) {
   const [name, setName] = useState(group?.name ?? "");
+  // Follows the name until someone chooses.
+  const [chosen, setChosen] = useState<Level | "" | undefined>(group ? levelOf(group) ?? "" : undefined);
+  const level = chosen ?? guessLevel(name) ?? "";
   const [teacherIds, setTeacherIds] = useState<string[]>(group?.teacherIds ?? []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,8 +78,13 @@ function ClassForm({ data, group, onClose, onSave }: { data: DashboardData; grou
   const url = group ? `/api/staff/classes/${group.id}` : "/api/staff/classes";
   return (
     <Dialog description="Teachers see the students in their classes and can set exams for them." onClose={onClose} title={group ? `Edit ${group.name}` : "New class"}>
-      <form className="form" onSubmit={(event) => { event.preventDefault(); void run(() => request(url, group ? "PATCH" : "POST", { name, teacherIds }), group ? "Class saved." : `${name.trim()} created.`); }}>
+      <form className="form" onSubmit={(event) => { event.preventDefault(); void run(() => request(url, group ? "PATCH" : "POST", { name, teacherIds, level: level || null }), group ? "Class saved." : `${name.trim()} created.`); }}>
         <div className="field"><label htmlFor="class-name">Class name</label><input autoFocus={!group} className="input" id="class-name" maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="SS3 Science" required value={name} /></div>
+        <div className="field">
+          <label htmlFor="class-level">Year</label>
+          <select className="input" id="class-level" onChange={(event) => setChosen(event.target.value as Level | "")} value={level}><option value="">Mixed or not a school year</option>{LEVELS.map((item) => <option key={item}>{item}</option>)}</select>
+          <small>Practice and new exams start with questions for this year.</small>
+        </div>
         <fieldset>
           <legend>Who teaches this class?</legend>
           <div className="checks">

@@ -1,19 +1,23 @@
 "use client";
 
-import { Building2, GraduationCap, LayoutDashboard, Plus, Users } from "lucide-react";
+import { Building2, CreditCard, GraduationCap, LayoutDashboard, Plus, Settings, Users } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import Finder, { type FinderItem } from "@/components/Finder";
+import { Page } from "@/components/motion";
 import AccountsView, { CreateAccount, ManageAccount } from "@/components/platform/AccountsView";
+import BillingView from "@/components/platform/BillingView";
 import OverviewView from "@/components/platform/OverviewView";
 import { EVERYONE } from "@/components/platform/people";
 import { type Change, type LinkOffer, type PlatformTab } from "@/components/platform/shared";
+import SettingsView from "@/components/platform/SettingsView";
 import StudentsView from "@/components/platform/StudentsView";
 import TeachersView from "@/components/platform/TeachersView";
-import ShareLink, { joinUrl } from "@/components/ShareLink";
+import ShareLink, { joinUrl, linkNote } from "@/components/ShareLink";
 import Shell, { type ShellItem } from "@/components/Shell";
-import { Dialog, Notice, type NoticeState } from "@/components/ui";
+import { Dialog, Skeleton, Toast, type NoticeState } from "@/components/ui";
 import { useHashTab } from "@/lib/hooks/use-hash-tab";
 import { useNow } from "@/lib/hooks/use-now";
 import { KIND_LABEL } from "@/lib/labels";
@@ -25,7 +29,10 @@ const TABS: ShellItem<PlatformTab>[] = [
   { id: "accounts", label: "Accounts", icon: Building2 },
   { id: "teachers", label: "Teachers", icon: GraduationCap },
   { id: "students", label: "Students", icon: Users },
+  { id: "billing", label: "Billing", icon: CreditCard },
+  { id: "settings", label: "Settings", icon: Settings },
 ];
+const DOCK: PlatformTab[] = ["overview", "accounts", "teachers", "students"];
 const TAB_IDS = TABS.map((tab) => tab.id);
 const REFRESH_MS = 60_000;
 
@@ -102,7 +109,7 @@ export default function PlatformConsole() {
   return (
     <Shell
       current={tab}
-      dock={TAB_IDS}
+      dock={DOCK}
       home="/platform"
       items={TABS.map((item) => item.id === "overview" ? { ...item, badge: waiting } : item)}
       onSearch={openFinder}
@@ -111,13 +118,13 @@ export default function PlatformConsole() {
       place="MathsMock admin"
       searchLabel="Search accounts and people"
     >
-      <Notice notice={notice} onDismiss={() => setNotice(null)} />
+      <Toast notice={notice} onDismiss={() => setNotice(null)} />
       {!data ? (
         notice?.kind === "error"
           ? <button className="btn btn-primary" onClick={() => { setNotice(null); void refresh(); }} type="button">Try again</button>
-          : <p className="hint" role="status">Loading accounts…</p>
+          : <Skeleton label="Loading accounts…" />
       ) : (
-        <>
+        <Page key={tab}>
           {tab === "overview" && (
             <OverviewView
               data={data}
@@ -130,27 +137,34 @@ export default function PlatformConsole() {
           )}
           {tab === "accounts" && <AccountsView data={data} now={now} onCreate={() => setOpen({ name: "create" })} onManage={manage} />}
           {tab === "teachers" && <TeachersView accounts={data.organizations} onChange={change} onLink={offerLink} onQuery={(teachers) => setQueries({ ...queries, teachers })} onSignedOut={signedOut} query={queries.teachers} version={version} />}
-          {tab === "students" && <StudentsView accounts={data.organizations} onChange={change} onQuery={(students) => setQueries({ ...queries, students })} onSignedOut={signedOut} query={queries.students} version={version} />}
-        </>
+          {tab === "students" && <StudentsView accounts={data.organizations} email={data.email} onChange={change} onQuery={(students) => setQueries({ ...queries, students })} onSignedOut={signedOut} query={queries.students} version={version} />}
+          {tab === "billing" && <BillingView data={data} now={now} onChange={change} />}
+          {tab === "settings" && <SettingsView onChange={change} />}
+        </Page>
       )}
-      {finding && <Finder items={find} label="Search accounts and people" onClose={() => setFinding(false)} />}
-      {open?.name === "create" && <CreateAccount from={open.from} onChange={change} onClose={() => setOpen(null)} onLink={offerLink} />}
-      {open?.name === "link" && (
-        <Dialog description="It works once and lasts 7 days. MathsMock doesn’t send email, so pass it on yourself." onClose={() => setOpen(null)} title={`Sign-in link for ${open.offer.person}`}>
-          <ShareLink label="Sign-in link" message={open.offer.fresh ? `Your MathsMock account for ${open.offer.organization} is ready. Set your password here:` : "Set a new MathsMock password here:"} url={joinUrl(open.offer.token)} />
-        </Dialog>
-      )}
-      {managed && data && (
-        <ManageAccount
-          account={managed}
-          earlier={data.earlier.attempts || data.earlier.questions ? data.earlier : null}
-          key={managed.id}
-          onChange={change}
-          onClose={() => setOpen(null)}
-          onLink={offerLink}
-          onPeople={(kind) => showPeople(kind, { org: managed.id })}
-        />
-      )}
+      <AnimatePresence>{finding && <Finder items={find} label="Search accounts and people" onClose={() => setFinding(false)} />}</AnimatePresence>
+      <AnimatePresence>{open?.name === "create" && <CreateAccount from={open.from} onChange={change} onClose={() => setOpen(null)} onLink={offerLink} />}</AnimatePresence>
+      <AnimatePresence>
+        {open?.name === "link" && (
+          <Dialog description={linkNote(open.offer.email, open.offer.emailed)} onClose={() => setOpen(null)} title={`Sign-in link for ${open.offer.person}`}>
+            <ShareLink label="Sign-in link" message={open.offer.fresh ? `Your MathsMock account for ${open.offer.organization} is ready. Set your password here:` : "Set a new MathsMock password here:"} url={joinUrl(open.offer.token)} />
+          </Dialog>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {managed && data && (
+          <ManageAccount
+            account={managed}
+            earlier={data.earlier.attempts || data.earlier.questions ? data.earlier : null}
+            key={managed.id}
+            onChange={change}
+            onClose={() => setOpen(null)}
+            now={now}
+            onLink={offerLink}
+            onPeople={(kind) => showPeople(kind, { org: managed.id })}
+          />
+        )}
+      </AnimatePresence>
     </Shell>
   );
 }

@@ -1,5 +1,7 @@
 export type QuestionType = "mcq" | "theory";
 export type Difficulty = "simple" | "average" | "challenging";
+/** A year of secondary school. */
+export type Level = "JSS1" | "JSS2" | "JSS3" | "SS1" | "SS2" | "SS3";
 
 /* Accounts */
 
@@ -19,6 +21,10 @@ export type Organization = {
   hiddenQuestionIds: string[];
   settings: SiteSettings;
   createdAt: string;
+  /** When what has been paid for runs out. Absent on accounts with no end date. */
+  paidUntil?: string;
+  /** Invoices already counted in paidUntil, so that none counts twice. */
+  settledInvoiceIds?: string[];
 };
 
 export type StaffRole = "owner" | "teacher";
@@ -33,8 +39,10 @@ export type Staff = {
   passwordHash?: string;
   createdAt: string;
   lastSeenAt?: string;
+  /** When they agreed to the terms, on first setting a password. */
+  termsAcceptedAt?: string;
 };
-export type StaffSummary = Omit<Staff, "passwordHash" | "orgId">;
+export type StaffSummary = Omit<Staff, "passwordHash" | "orgId" | "termsAcceptedAt">;
 
 export type ClassGroup = {
   id: string;
@@ -42,6 +50,8 @@ export type ClassGroup = {
   name: string;
   teacherIds: string[];
   createdAt: string;
+  /** Null when the class mixes years. Absent on older classes, whose name usually says. */
+  level?: Level | null;
 };
 
 export type Student = {
@@ -56,9 +66,13 @@ export type Student = {
   status: "active" | "removed";
   createdAt: string;
   lastSeenAt?: string;
+  /** A parent or guardian, who can be sent the student's sign-in details. */
+  guardianEmail?: string;
 };
 export type StudentSummary = Omit<Student, "pinHash" | "orgId"> & { hasPin: boolean };
-export type Credential = { studentId: string; name: string; loginId: string; pin: string };
+export type Credential = { studentId: string; name: string; loginId: string; pin: string; guardianEmail?: string };
+/** A sign-in link for a member of staff, and whether it has been emailed to them. */
+export type SignInLink = { token: string; emailed: boolean };
 
 export type AccessRequest = {
   id: string;
@@ -73,7 +87,103 @@ export type AccessRequest = {
   createdAt: string;
 };
 
+/* Billing. Amounts are in kobo, so that they are always whole numbers. */
+
+export type Plan = {
+  id: string;
+  name: string;
+  /** How long one payment lasts. */
+  months: number;
+  pricePerStudent: number;
+  /** The fewest students it can be bought for. */
+  minimumStudents: number;
+};
+
+export type PaymentMethod = "paystack" | "transfer" | "cash" | "other";
+export type Invoice = {
+  id: string;
+  /** Such as INV-0042. */
+  number: string;
+  orgId: string;
+  /** The account's name when the invoice was made. */
+  organization: string;
+  description: string;
+  /** How many months it adds to the account. None for a one-off charge. */
+  months: number;
+  /** The student limit it pays for. None if it leaves the limit alone. */
+  students: number;
+  amount: number;
+  status: "due" | "paid" | "void";
+  /** Whether the customer made it, by choosing a plan. */
+  selfServed: boolean;
+  createdAt: string;
+  dueAt: string;
+  paidAt?: string;
+  method?: PaymentMethod;
+  /** The transfer or Paystack reference it was paid with. */
+  reference?: string;
+  /** Every Paystack payment started for it. */
+  references: string[];
+  /** The account's end date once this was paid. */
+  paidUntil?: string;
+};
+
+export type Business = { name: string; email: string; phone: string; address: string };
+export type BankAccount = { bank: string; accountName: string; accountNumber: string };
+export type PlatformSettings = { business: Business; bank: BankAccount; plans: Plan[] };
+
+export type BillingData = {
+  paidUntil?: string;
+  studentLimit: number;
+  activeStudents: number;
+  plans: Plan[];
+  invoices: Invoice[];
+  bank: BankAccount;
+  business: Business;
+  canPayOnline: boolean;
+};
+
+/* Running the service */
+
+export type ErrorReport = {
+  /** The same for every repeat of one error. */
+  id: string;
+  message: string;
+  where: string;
+  source: "server" | "browser";
+  stack: string;
+  count: number;
+  firstAt: string;
+  lastAt: string;
+  alertedAt?: string;
+};
+export type BackupRecord = {
+  id: string;
+  startedAt: string;
+  finishedAt: string;
+  ok: boolean;
+  documents: number;
+  bytes: number;
+  /** The files it wrote, so that old ones can be deleted. */
+  files: string[];
+  error?: string;
+};
+export type PlatformStatus = {
+  settings: PlatformSettings;
+  email: boolean;
+  payments: boolean;
+  backups: boolean;
+  alerts: boolean;
+  /** Whether the daily job can be started from outside. */
+  schedule: boolean;
+  lastBackup: BackupRecord | null;
+  errors: ErrorReport[];
+};
+
 /* Questions and exams */
+
+/** A drawing, graph or photograph shown with a question. */
+export type QuestionImage = { src: string; alt: string; width: number; height: number };
 
 export type Question = {
   id: string;
@@ -81,10 +191,13 @@ export type Question = {
   orgId?: string;
   createdBy?: string;
   subject?: string;
+  /** The class it is meant for. Absent when it suits any class. */
+  level?: Level;
   type?: QuestionType;
   topic: string;
   difficulty?: Difficulty;
   prompt: string;
+  image?: QuestionImage;
   options?: string[];
   correctIndex?: number;
   working: string;
@@ -95,8 +208,11 @@ export type Question = {
 
 export type QuestionSnapshot = Pick<
   Question,
-  "id" | "subject" | "type" | "topic" | "difficulty" | "prompt" | "options" | "correctIndex" | "working" | "marks"
+  "id" | "subject" | "level" | "type" | "topic" | "difficulty" | "prompt" | "image" | "options" | "correctIndex" | "working" | "marks"
 >;
+
+/** What a student needs to know about a question to choose it for practice. */
+export type BankItem = Pick<Question, "id" | "subject" | "level" | "type" | "topic" | "difficulty">;
 
 export type ExamRules = {
   warningLimit: number;
@@ -229,14 +345,18 @@ export type LiveAttempt = Pick<
 
 export type DashboardData = {
   me: Pick<Staff, "id" | "name" | "email" | "role">;
-  organization: Pick<Organization, "id" | "name" | "kind" | "studentLimit" | "settings"> & { activeStudents: number };
+  organization: Pick<Organization, "id" | "name" | "kind" | "studentLimit" | "settings" | "paidUntil"> & { activeStudents: number };
+  /** Whether the server can send email. */
+  email: boolean;
   /** The whole team for an owner, only themselves for a teacher. */
   staff: StaffSummary[];
   classes: ClassGroup[];
   students: StudentSummary[];
   exams: ExamSummary[];
   attempts: AttemptSummary[];
+  /** The ones this account wrote. The built-in ones are fetched once, by the screens that list them. */
   questions: Question[];
+  hiddenQuestionIds: string[];
   messages: TeacherMessage[];
 };
 
@@ -244,6 +364,8 @@ export type StudentData = {
   student: { id: string; name: string; loginId: string };
   organization: Pick<Organization, "name" | "kind" | "settings">;
   classes: string[];
+  /** The years those classes are in. */
+  levels: Level[];
   exams: StudentExam[];
   attempts: Attempt[];
   /** A practice exam that still has time on the clock. */
@@ -269,7 +391,7 @@ export type Sitting = {
   rules: ExamRules;
 };
 
-export type OrganizationSummary = Pick<Organization, "id" | "name" | "kind" | "code" | "status" | "studentLimit" | "createdAt"> & {
+export type OrganizationSummary = Pick<Organization, "id" | "name" | "kind" | "code" | "status" | "studentLimit" | "createdAt" | "paidUntil"> & {
   students: number;
   teachers: number;
   exams: number;
@@ -287,6 +409,9 @@ export type PlatformData = {
   /** Exams finished across every account, oldest week first. */
   weeks: { from: string; finished: number }[];
   requests: AccessRequest[];
+  invoices: Invoice[];
+  plans: Plan[];
+  email: boolean;
   /** Records from before organizations existed, which nobody can see until they are moved into one. */
   earlier: { attempts: number; questions: number; students: number };
 };

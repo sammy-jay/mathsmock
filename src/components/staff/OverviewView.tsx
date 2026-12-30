@@ -1,6 +1,8 @@
 import { Check, ChevronRight, ClipboardCheck, MessagesSquare, ShieldAlert } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 
+import { Count, Track } from "@/components/motion";
 import type { ExamScreen } from "@/components/staff/ExamsView";
 import type { ResultFilters } from "@/components/staff/ResultsView";
 import { ATTEMPT_LIMIT, classNames, stageOf, timeLeft, titleOf, type StaffTab } from "@/components/staff/shared";
@@ -76,10 +78,10 @@ export default function OverviewView({ data, now, onClass, onExam, onMessage, on
         <NowCard coming={coming} data={data} now={now} onExam={onExam} onTab={onTab} sitting={sitting} />
       </section>
       <div className="stats">
-        <button className={`stat ${toMark.length ? "stat-yellow" : ""}`} onClick={() => onResults({ status: "To mark" })} type="button"><span>Waiting to be marked</span><strong className="num">{toMark.length}</strong><small>{toMark.length ? "Written answers" : "You’re up to date"}</small></button>
-        <button className="stat" onClick={() => onResults({})} type="button"><span>Average score</span><strong className="num">{average === null ? "–" : `${average}%`}</strong><small>{change === null ? "Every marked exam" : change === 0 ? "Steady over 30 days" : <><span className={change > 0 ? "up" : "down"}>{change > 0 ? "Up" : "Down"} {plural(Math.abs(change), "point")}</span> in 30 days</>}</small></button>
-        <button className="stat" onClick={() => onResults({})} type="button"><span>Exams finished</span><strong className="num">{completed.length}{capped && "+"}</strong><small>{capped ? `The latest ${ATTEMPT_LIMIT}` : "Set exams and practice"}</small></button>
-        <button className="stat" onClick={() => onTab("students")} type="button"><span>Students</span><strong className="num">{students}</strong><small>{data.me.role === "owner" ? `of ${plural(data.organization.studentLimit, "place")}` : "In your classes"}</small></button>
+        <button className={`stat ${toMark.length ? "stat-yellow" : ""}`} onClick={() => onResults({ status: "To mark" })} type="button"><span>Waiting to be marked</span><strong className="num"><Count value={toMark.length} /></strong><small>{toMark.length ? "Written answers" : "You’re up to date"}</small></button>
+        <button className="stat" onClick={() => onResults({})} type="button"><span>Average score</span><strong className="num">{average === null ? "–" : <Count suffix="%" value={average} />}</strong><small>{change === null ? "Every marked exam" : change === 0 ? "Steady over 30 days" : <><span className={change > 0 ? "up" : "down"}>{change > 0 ? "Up" : "Down"} {plural(Math.abs(change), "point")}</span> in 30 days</>}</small></button>
+        <button className="stat" onClick={() => onResults({})} type="button"><span>Exams finished</span><strong className="num"><Count suffix={capped ? "+" : ""} value={completed.length} /></strong><small>{capped ? `The latest ${ATTEMPT_LIMIT}` : "Set exams and practice"}</small></button>
+        <button className="stat" onClick={() => onTab("students")} type="button"><span>Students</span><strong className="num"><Count value={students} /></strong><small>{data.me.role === "owner" ? `of ${plural(data.organization.studentLimit, "place")}` : "In your classes"}</small></button>
       </div>
 
       <Setup data={data} onExam={onExam} onTab={onTab} />
@@ -154,7 +156,7 @@ export default function OverviewView({ data, now, onClass, onExam, onMessage, on
                   {classScores.map(({ average: score, exams, group }) => (
                     <li key={group.id}><button onClick={() => onClass(group.id)} type="button">
                       <span className="topic-line"><span>{group.name} <span className="hint">{plural(exams, "exam")}</span></span><span className="num">{score}%</span></span>
-                      <span className="topic-track" style={{ display: "block" }}><span style={{ width: `${score}%` }} /></span>
+                      <Track percent={score ?? 0} />
                     </button></li>
                   ))}
                 </ul>
@@ -199,16 +201,18 @@ function NowCard({ coming, data, now, onExam, onTab, sitting }: { coming: ExamSu
       <div className="hero-card">
         <div className="hero-card-head"><h2>Sitting now</h2><span className="tag tag-strong num">{sitting.length} live</span></div>
         <ul className="sitting">
-          {sitting.slice(0, SITTING_SHOWN).map((attempt) => {
-            const done = attempt.answered.filter(Boolean).length;
-            return (
-              <li key={attempt.id}>
-                <strong>{attempt.studentName}</strong><span className="num">{formatClock(timeLeft(attempt, now))}</span>
-                <span className="topic-track"><span style={{ width: `${(done / Math.max(1, attempt.answered.length)) * 100}%` }} /></span>
-                <span className="hint num">{done} of {attempt.answered.length} answered</span>{attempt.warnings > 0 && <span className="tag tag-alert">{plural(attempt.warnings, "warning")}</span>}
-              </li>
-            );
-          })}
+          <AnimatePresence initial={false}>
+            {sitting.slice(0, SITTING_SHOWN).map((attempt) => {
+              const done = attempt.answered.filter(Boolean).length;
+              return (
+                <motion.li animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} initial={{ opacity: 0, x: -14 }} key={attempt.id}>
+                  <strong>{attempt.studentName}</strong><span className="num">{formatClock(timeLeft(attempt, now))}</span>
+                  <Track percent={(done / Math.max(1, attempt.answered.length)) * 100} />
+                  <span className="hint num">{done} of {attempt.answered.length} answered</span>{attempt.warnings > 0 && <span className="tag tag-alert">{plural(attempt.warnings, "warning")}</span>}
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
         </ul>
         <button className="link" onClick={() => onTab("live")} type="button">{sitting.length > SITTING_SHOWN ? `See all ${sitting.length}` : "Open live exams"}</button>
       </div>

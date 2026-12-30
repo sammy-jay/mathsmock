@@ -1,12 +1,14 @@
 import { bankFor } from "@/lib/server/bank";
 import { route } from "@/lib/server/http";
 import { requireStudent } from "@/lib/server/session";
-import { withoutAnswers } from "@/lib/server/student-view";
+import type { BankItem } from "@/lib/types";
 
-/** The questions a student can practise, without answers. */
+/** What a student can choose from in practice. The questions themselves are only sent once an exam starts. */
 export const GET = route(async () => {
   const { c, org } = await requireStudent();
   if (!org.settings.practiceEnabled) return Response.json({ questions: [] });
-  const bank = await bankFor(c, org);
-  return Response.json({ questions: bank.filter((question) => question.active).map(withoutAnswers) });
+  const questions = (await bankFor(c, org))
+    .filter((question) => question.active)
+    .map(({ id, subject, level, type, topic, difficulty }): BankItem => ({ id, subject, level, type, topic, difficulty }));
+  return Response.json({ questions });
 });

@@ -1,7 +1,9 @@
-import { ChevronRight, Hourglass, MoonStar, UserRoundX } from "lucide-react";
+import { CalendarX2, ChevronRight, Hourglass, MoonStar, UserRoundX } from "lucide-react";
 
+import { Count, Track } from "@/components/motion";
 import { formatDay, isNearlyFull, stateOf, type PlatformTab } from "@/components/platform/shared";
 import { ColumnChart } from "@/components/ui";
+import { billingState } from "@/lib/billing";
 import { formatDate, plural } from "@/lib/exam";
 import { greeting } from "@/lib/insights";
 import { KIND_LABEL } from "@/lib/labels";
@@ -31,6 +33,11 @@ export default function OverviewView({ data, now, onCreate, onDismiss, onManage,
   const checks = organizations.flatMap((account) => {
     const state = stateOf(account, now);
     if (state === "Paused") return [];
+    const billing = billingState(account, now);
+    if (account.paidUntil && billing !== "open" && billing !== "paid") {
+      const ends = billing === "ending";
+      return [{ account, icon: CalendarX2, title: `${account.name} ${ends ? "ends" : "ended"} ${formatDay(account.paidUntil)}`, detail: ends ? "Paid time is running out" : billing === "grace" ? "Still working for a few days more" : "New exams, students and practice are off until it’s renewed" }];
+    }
     if (state === "Waiting for the owner") return [{ account, icon: UserRoundX, title: `${account.name}: the owner hasn’t signed in`, detail: `Account made ${formatDay(account.createdAt)}. Send a new link if the first was lost.` }];
     if (isNearlyFull(account)) return [{ account, icon: Hourglass, title: `${account.name} is ${account.students >= account.studentLimit ? "full" : "nearly full"}`, detail: `${account.students} of ${plural(account.studentLimit, "place")} used` }];
     if (state === "Quiet") return [{ account, icon: MoonStar, title: `${account.name} has gone quiet`, detail: account.lastActiveAt ? `Nobody has signed in since ${formatDay(account.lastActiveAt)}` : "Nobody has used it yet" }];
@@ -66,10 +73,10 @@ export default function OverviewView({ data, now, onCreate, onDismiss, onManage,
         </div>
       </section>
       <div className="stats">
-        <button className="stat" onClick={() => onTab("accounts")} type="button"><span>Accounts</span><strong className="num">{organizations.length}</strong><small>{paused ? `${paused} paused` : "Schools, centres and families"}</small></button>
-        <button className="stat" onClick={() => onTab("teachers")} type="button"><span>Teachers</span><strong className="num">{total("teachers").toLocaleString()}</strong><small>Including account owners</small></button>
-        <button className="stat" onClick={() => onTab("students")} type="button"><span>Students</span><strong className="num">{total("students").toLocaleString()}</strong><small>of {total("studentLimit").toLocaleString()} places</small></button>
-        <div className="stat"><span>Sitting now</span><strong className="num">{sittingNow}</strong><small>Across every account</small></div>
+        <button className="stat" onClick={() => onTab("accounts")} type="button"><span>Accounts</span><strong className="num"><Count value={organizations.length} /></strong><small>{paused ? `${paused} paused` : "Schools, centres and families"}</small></button>
+        <button className="stat" onClick={() => onTab("teachers")} type="button"><span>Teachers</span><strong className="num"><Count value={total("teachers")} /></strong><small>Including account owners</small></button>
+        <button className="stat" onClick={() => onTab("students")} type="button"><span>Students</span><strong className="num"><Count value={total("students")} /></strong><small>of {total("studentLimit").toLocaleString()} places</small></button>
+        <div className="stat"><span>Sitting now</span><strong className="num"><Count value={sittingNow} /></strong><small>Across every account</small></div>
       </div>
       <div className="stack">
         {waiting.length > 0 && (
@@ -108,7 +115,7 @@ export default function OverviewView({ data, now, onCreate, onDismiss, onManage,
                   </button></li>
                 ))}
               </ul>
-            ) : <p className="hint">Nothing to chase. Accounts show up here when the owner hasn’t signed in, places are running out, or nobody has used them for 30 days.</p>}
+            ) : <p className="hint">Nothing to chase. Accounts show up here when their paid time is ending, the owner hasn’t signed in, places are running out, or nobody has used them for 30 days.</p>}
           </section>
           <section className="panel">
             <div className="panel-head"><div><h2>Busiest accounts</h2><p>Exams finished in the last eight weeks</p></div></div>
@@ -117,7 +124,7 @@ export default function OverviewView({ data, now, onCreate, onDismiss, onManage,
                 {busiest.map((item) => (
                   <li key={item.id}><button onClick={() => onManage(item.id)} type="button">
                     <span className="topic-line"><span>{item.name}</span><span className="num">{item.finishedLately}</span></span>
-                    <span className="topic-track" style={{ display: "block" }}><span style={{ width: `${(item.finishedLately / busiest[0].finishedLately) * 100}%` }} /></span>
+                    <Track percent={(item.finishedLately / busiest[0].finishedLately) * 100} />
                   </button></li>
                 ))}
               </ul>

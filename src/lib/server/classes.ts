@@ -1,4 +1,5 @@
-import { badRequest, HttpError, idList, text } from "@/lib/server/http";
+import { LEVELS } from "@/lib/levels";
+import { badRequest, HttpError, idList, oneOf, text } from "@/lib/server/http";
 import { classScope, type StaffContext } from "@/lib/server/session";
 
 export async function readClass({ c, org }: StaffContext, body: Record<string, unknown>, ownId?: string) {
@@ -10,7 +11,9 @@ export async function readClass({ c, org }: StaffContext, body: Record<string, u
   ]);
   if (found !== teacherIds.length) throw badRequest("One of the chosen teachers is no longer on your team.");
   if (sameName) throw new HttpError(409, `You already have a class called ${name}.`);
-  return { name, teacherIds };
+  // Null is a choice too: the class mixes years. Leaving it out keeps what is there.
+  const level = body.level ? oneOf(body.level, "year", LEVELS) : null;
+  return { name, teacherIds, ...(body.level === undefined ? {} : { level }) };
 }
 
 /** Refuses classes that this member of staff does not teach, or that are not in their organization. */

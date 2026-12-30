@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight, MessagesSquare } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 
 import { RuleList, type Preset } from "@/components/student/PracticeView";
@@ -8,13 +9,13 @@ import { Dialog, Ring, ScoreTag } from "@/components/ui";
 import { averageOf, formatDate, percentOf, plural } from "@/lib/exam";
 import { useNow } from "@/lib/hooks/use-now";
 import { formatSpan, lastWeek, topicToWorkOn } from "@/lib/insights";
-import type { Attempt, Question, StudentData, StudentExam } from "@/lib/types";
+import type { Attempt, BankItem, StudentData, StudentExam } from "@/lib/types";
 
 const until = (value: string, now: number) => formatSpan(new Date(value).getTime() - now);
 
 /** What a student sees first: the exam to sit now or next, and what to work on until then. */
 export default function ExamsView({ bank, data, onInbox, onOpen, onPractise, onResume, onStart }: {
-  bank: Question[];
+  bank: BankItem[];
   data: StudentData;
   onInbox: () => void;
   onOpen: (attempt: Attempt) => void;
@@ -156,30 +157,32 @@ export default function ExamsView({ bank, data, onInbox, onOpen, onPractise, onR
           </section>
         </div>
       </div>
-      {cover && (
-        <Dialog description={cover.subject} onClose={() => setCover(null)} title={cover.title}>
-          <div className="cover-paper cover-paper-plain">
-            <dl>
-              <div><dt>Candidate</dt><dd>{student.name}</dd></div>
-              <div><dt>Questions</dt><dd className="num">{cover.questionCount}</dd></div>
-              <div><dt>Time allowed</dt><dd>{plural(cover.durationMinutes, "minute")}</dd></div>
-              <div><dt>Closes</dt><dd>{formatDate(cover.closesAt)}</dd></div>
-              <div><dt>Your score</dt><dd>{cover.release === "closed" ? "After the exam closes" : "When you submit"}</dd></div>
-            </dl>
-            <h3>Instructions</h3>
-            {cover.instructions && <p className="cover-instructions">{cover.instructions}</p>}
-            <ul>
-              <li>You can sit this exam once.</li>
-              <RuleList rules={cover} />
-              <li>If the exam closes while you’re working, it ends then, even with time left.</li>
-            </ul>
-          </div>
-          <div className="dialog-actions">
-            <button className="btn btn-outline" onClick={() => setCover(null)} type="button">Not yet</button>
-            <button className="btn btn-primary" onClick={() => { setCover(null); onStart(cover); }} type="button">Start exam</button>
-          </div>
-        </Dialog>
-      )}
+      <AnimatePresence>
+        {cover && (
+          <Dialog description={cover.subject} onClose={() => setCover(null)} title={cover.title}>
+            <div className="cover-paper cover-paper-plain">
+              <dl>
+                <div><dt>Candidate</dt><dd>{student.name}</dd></div>
+                <div><dt>Questions</dt><dd className="num">{cover.questionCount}</dd></div>
+                <div><dt>Time allowed</dt><dd>{plural(cover.durationMinutes, "minute")}</dd></div>
+                <div><dt>Closes</dt><dd>{formatDate(cover.closesAt)}</dd></div>
+                <div><dt>Your score</dt><dd>{cover.release === "closed" ? "After the exam closes" : "When you submit"}</dd></div>
+              </dl>
+              <h3>Instructions</h3>
+              {cover.instructions && <p className="cover-instructions">{cover.instructions}</p>}
+              <ul>
+                <li>You can sit this exam once.</li>
+                <RuleList rules={cover} />
+                <li>If the exam closes while you’re working, it ends then, even with time left.</li>
+              </ul>
+            </div>
+            <div className="dialog-actions">
+              <button className="btn btn-outline" onClick={() => setCover(null)} type="button">Not yet</button>
+              <button className="btn btn-primary" onClick={() => { setCover(null); onStart(cover); }} type="button">Start exam</button>
+            </div>
+          </Dialog>
+        )}
+      </AnimatePresence>
     </>
   );
 }
