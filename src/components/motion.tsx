@@ -2,7 +2,7 @@
 
 import { animate as play } from "motion/mini";
 import { animate, inView, motion, MotionConfig, stagger } from "motion/react";
-import { useId, useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ElementType, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, type ComponentPropsWithoutRef, type ElementType, type ReactNode, type RefObject } from "react";
 
 /** Things that arrive on screen slow down into place. */
 export const EASE = [0.2, 0.8, 0.3, 1] as const;
@@ -120,12 +120,6 @@ export function Track({ delay = 0, percent }: { delay?: number; percent: number 
   const ref = useRef<HTMLSpanElement>(null);
   useEntrance(ref, (root) => enter(root.children, { transform: ["scaleX(0)", "scaleX(1)"] }, { duration: 0.8, delay }, root));
   return <span className="topic-track" ref={ref}><span style={{ width: `${percent}%` }} /></span>;
-}
-
-/** The highlight behind the chosen item. It slides when the choice moves to another item in the same `group`. */
-export function Pill({ group }: { group: string }) {
-  // An id for each item means it slides from one to another, and not when the page around it shifts.
-  return <motion.span aria-hidden="true" className="pill" layoutDependency={useId()} layoutId={group} transition={SPRING} />;
 }
 
 const PIECES = 18;

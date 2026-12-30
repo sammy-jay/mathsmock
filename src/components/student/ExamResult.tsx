@@ -3,7 +3,7 @@
 import { Check, Clock3, Flag, X } from "lucide-react";
 import { useState } from "react";
 
-import { Burst, Page, Pill } from "@/components/motion";
+import { Burst, Page } from "@/components/motion";
 import QuestionPicture from "@/components/QuestionPicture";
 import type { FinishReason } from "@/components/student/ExamRoom";
 import type { Preset } from "@/components/student/PracticeView";
@@ -102,7 +102,7 @@ export default function ExamResult({
             <h2>Your answers</h2>
             <div className="segments" role="group" aria-label="Filter answers">
               {FILTERS.map((item) => (
-                <button aria-pressed={filter === item} key={item} onClick={() => setFilter(item)} type="button">{filter === item && <Pill group="result-filter" />}{item} <span className="num">{counts[item]}</span></button>
+                <button aria-pressed={filter === item} key={item} onClick={() => setFilter(item)} type="button">{item} <span className="num">{counts[item]}</span></button>
               ))}
             </div>
           </div>

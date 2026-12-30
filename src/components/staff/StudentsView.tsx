@@ -5,7 +5,7 @@ import { useState } from "react";
 import EmailLogins from "@/components/EmailLogins";
 import Credentials from "@/components/staff/Credentials";
 import { classNames, titleOf, type Save } from "@/components/staff/shared";
-import { Avatar, Dialog, Empty, Person, Ring, ScoreTag, TopicBars } from "@/components/ui";
+import { Avatar, Dialog, Empty, Person, Ring, ScoreTag, ShowMore, TopicBars, useParts } from "@/components/ui";
 import { averageOf, formatDate, percentOf, plural, topicScores } from "@/lib/exam";
 import { messageOf, request } from "@/lib/request";
 import { readRoster } from "@/lib/roster";
@@ -54,6 +54,7 @@ export default function StudentsView({ classFilter, data, onClassFilter, onMessa
       if (sort === "Recently active") return (second.lastSeenAt ?? "").localeCompare(first.lastSeenAt ?? "");
       return first.name.localeCompare(second.name);
     });
+  const [limit, more] = useParts([classFilter, needle, sort].join("|"));
   const open = students.find((student) => student.id === openId);
   const canAdd = isOwner || data.classes.length > 0;
 
@@ -83,11 +84,11 @@ export default function StudentsView({ classFilter, data, onClassFilter, onMessa
             <table className="table">
               <thead><tr><th>Student</th><th>Classes</th><th>Exams</th><th>Average</th><th>Last signed in</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
-                {shown.map((student) => (
+                {shown.slice(0, limit).map((student) => (
                   <tr key={student.id}>
                     <td><Person detail={<span className="num">{student.loginId}</span>} name={student.name} /></td>
                     <td data-label="Classes">{classNames(data, student.classIds) || <span className="hint">None</span>}</td>
-                    <td data-label="Exams" className="num">{student.attempts.length}</td>
+                    <td data-label="Exams" className="num cell-extra">{student.attempts.length}</td>
                     <td data-label="Average">{student.average === null ? <span className="hint">No score yet</span> : <ScoreTag percent={student.average} />}</td>
                     <td data-label="Last signed in">{student.lastSeenAt ? formatDate(student.lastSeenAt) : student.hasPin ? <span className="hint">Never</span> : <span className="tag tag-building">Needs a PIN</span>}</td>
                     <td><button aria-label={`Open ${student.name}`} className="btn btn-small btn-outline" onClick={() => onOpenStudent(student.id)} type="button">Open</button></td>
@@ -99,6 +100,7 @@ export default function StudentsView({ classFilter, data, onClassFilter, onMessa
         ) : students.length
           ? <Empty title="No students here">Nobody matches this class and search.</Empty>
           : <Empty action={canAdd ? <button className="btn btn-primary" onClick={() => setAdding(true)} type="button">Add students</button> : undefined} title="No students yet">{canAdd ? "Paste a list of names. Each student gets an ID and a PIN to sign in with." : "Students appear here once you’re added to a class."}</Empty>}
+        <ShowMore limit={limit} onMore={more} total={shown.length} />
       </section>
       <AnimatePresence>
         {adding && (

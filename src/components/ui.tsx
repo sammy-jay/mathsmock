@@ -29,7 +29,7 @@ const AVATAR_TINTS = 5;
 
 /** Initials on a colour that stays the same for the same name. */
 export function Avatar({ name }: { name: string }) {
-  const words = name.trim().split(/\s+/);
+  const words = name.replace(/\(.*?\)/g, "").trim().split(/\s+/);
   const initials = `${words[0]?.[0] ?? ""}${words.length > 1 ? words.at(-1)?.[0] ?? "" : ""}`.toUpperCase();
   const tint = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % AVATAR_TINTS;
   return <span aria-hidden="true" className={`avatar avatar-${tint}`}>{initials}</span>;
@@ -144,6 +144,20 @@ export function Empty({ title, children, action }: { title: string; children: Re
   return <div className="empty"><h3>{title}</h3><p>{children}</p>{action}</div>;
 }
 
+const PAGE = 30;
+
+/** Shows a long list a part at a time. A change of filters, which is what the key stands for, starts it over. */
+export function useParts(key: string): [number, () => void] {
+  const [shown, setShown] = useState({ key, limit: PAGE });
+  const limit = shown.key === key ? shown.limit : PAGE;
+  return [limit, () => setShown({ key, limit: limit + PAGE })];
+}
+
+export function ShowMore({ limit, onMore, total }: { limit: number; onMore: () => void; total: number }) {
+  if (total <= limit) return null;
+  return <div className="more"><button className="btn btn-outline" onClick={onMore} type="button">Show more ({(total - limit).toLocaleString()} left)</button></div>;
+}
+
 export function ScoreTag({ percent }: { percent: number | null }) {
   if (percent === null) return <span className="tag tag-building">To be marked</span>;
   return <span className={`tag tag-${bandOf(percent)} num`}>{percent}%</span>;
@@ -217,6 +231,7 @@ export type ColumnDatum = { key: string; label: string; value: number; tip: stri
 export function ColumnChart({
   caption,
   data,
+  format,
   height = 220,
   markZero = false,
   max,
@@ -225,6 +240,8 @@ export function ColumnChart({
 }: {
   caption: string;
   data: ColumnDatum[];
+  /** How to write the values beside the axis, when they need more room than a plain number. */
+  format?: (tick: number) => string;
   height?: number;
   /** Draws a sliver for zero, for charts where zero is a result and not an absence. */
   markZero?: boolean;
@@ -236,9 +253,9 @@ export function ColumnChart({
   const ref = useRef<HTMLElement>(null);
   useEntrance(ref, (root) => enter(root.querySelectorAll(".column-bar"), { transform: ["scaleY(0)", "scaleY(1)"] }, { duration: 0.6, delay: stagger(0.035) }, root));
   return (
-    <figure aria-label={caption} className="columns" ref={ref} style={{ margin: 0 }}>
+    <figure aria-label={caption} className={`columns ${format ? "columns-roomy" : ""}`} ref={ref} style={{ margin: 0 }}>
       <div aria-hidden="true" className="columns-axis" style={{ height }}>
-        {ticks.map((tick) => <span key={tick} style={{ bottom: `${(tick / max) * 100}%` }}>{tick}{suffix}</span>)}
+        {ticks.map((tick) => <span key={tick} style={{ bottom: `${(tick / max) * 100}%` }}>{format ? format(tick) : <>{tick}{suffix}</>}</span>)}
       </div>
       <div className="columns-plot" style={{ height }}>
         {ticks.filter((tick) => tick > 0).map((tick) => (

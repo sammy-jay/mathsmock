@@ -1,7 +1,6 @@
 import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { Pill } from "@/components/motion";
 import QuestionPicture from "@/components/QuestionPicture";
 import AttemptTags from "@/components/staff/AttemptTags";
 import { titleOf, type Save } from "@/components/staff/shared";
@@ -120,7 +119,7 @@ function Review({ attempt, onClose, onMessage, onSave }: Actions & { attempt: At
                       <legend>Marks out of {highest}</legend>
                       <div className="segments">
                         {Array.from({ length: highest + 1 }, (_, value) => (
-                          <button aria-pressed={marks[question.id] === value} className="num" key={value} onClick={() => setMarks((current) => ({ ...current, [question.id]: value }))} type="button">{marks[question.id] === value && <Pill group={`marks-${question.id}`} />}{value}</button>
+                          <button aria-pressed={marks[question.id] === value} className="num" key={value} onClick={() => setMarks((current) => ({ ...current, [question.id]: value }))} type="button">{value}</button>
                         ))}
                       </div>
                     </fieldset>

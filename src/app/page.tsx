@@ -5,7 +5,9 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import ExamTrack from "@/components/landing/ExamTrack";
+import LandingMenu from "@/components/landing/LandingMenu";
 import LiveDemo from "@/components/landing/LiveDemo";
+import SubjectTable from "@/components/landing/SubjectTable";
 import { Count, Reveal, Track } from "@/components/motion";
 import { Avatar, Brand, Person, Ring } from "@/components/ui";
 import { seedQuestions } from "@/lib/questions";
@@ -56,6 +58,14 @@ const HALVES: { caption: string; levels: Level[] }[] = [
   { caption: "Senior secondary", levels: ["SS1", "SS2", "SS3"] },
 ];
 
+const SECTIONS = [
+  { href: "#schools", label: "Who it’s for" },
+  { href: "#proctoring", label: "Proctoring" },
+  { href: "#teachers", label: "For teachers" },
+  { href: "#subjects", label: "Subjects" },
+  { href: "#questions", label: "Questions" },
+];
+
 export default function LandingPage() {
   const demoQuestions = DEMO_IDS.flatMap((id) => seedQuestions.find((question) => question.id === id) ?? []);
 
@@ -63,17 +73,12 @@ export default function LandingPage() {
     <div className="landing">
       <header className="landing-bar">
         <Brand />
-        <nav aria-label="Main">
-          <a href="#schools">Who it’s for</a>
-          <a href="#proctoring">Proctoring</a>
-          <a href="#teachers">For teachers</a>
-          <a href="#subjects">Subjects</a>
-          <a href="#questions">Questions</a>
-        </nav>
+        <nav aria-label="Main">{SECTIONS.map(({ href, label }) => <a href={href} key={href}>{label}</a>)}</nav>
         <div className="landing-signin">
           <Link className="btn btn-ghost" href="/student">Student sign-in</Link>
           <Link className="btn btn-ghost" href="/staff/login">Teacher sign-in</Link>
         </div>
+        <LandingMenu sections={SECTIONS} />
       </header>
 
       <main>
@@ -158,18 +163,15 @@ export default function LandingPage() {
           </Reveal>
           <Reveal className="subject-tables" pick=":scope > *">
             {HALVES.map(({ caption, levels }) => (
-              <table key={caption}>
-                <caption>{caption}</caption>
-                <thead><tr><th scope="col">Subject</th>{levels.map((level) => <th className="num" key={level} scope="col">{level}</th>)}</tr></thead>
-                <tbody>
-                  {subjectsIn(seedQuestions.filter((question) => question.level && levels.includes(question.level))).map((subject) => (
-                    <tr key={subject}>
-                      <th scope="row">{subject}</th>
-                      {levels.map((level) => <td className="num" key={level}>{seedQuestions.filter((question) => question.subject === subject && question.level === level).length}</td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <SubjectTable
+                caption={caption}
+                key={caption}
+                levels={levels}
+                rows={subjectsIn(seedQuestions.filter((question) => question.level && levels.includes(question.level))).map((subject) => ({
+                  subject,
+                  counts: levels.map((level) => seedQuestions.filter((question) => question.subject === subject && question.level === level).length),
+                }))}
+              />
             ))}
           </Reveal>
           <p className="subjects-own"><strong>Teach something else?</strong> Teachers can write or import questions for any subject, from a trade course to a first-year university module. Other schools never see them.</p>

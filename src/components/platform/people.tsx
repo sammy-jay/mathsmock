@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui";
 import { messageOf, request, RequestError } from "@/lib/request";
+import { type PeopleKind } from "@/components/platform/shared";
 import type { OrganizationSummary, PeoplePage } from "@/lib/types";
 
 const TYPING_MS = 250;
@@ -9,27 +10,33 @@ const TYPING_MS = 250;
 export type PeopleQuery = { search: string; org: string; status: string; page: number };
 export const EVERYONE: PeopleQuery = { search: "", org: "", status: "", page: 0 };
 
-type Loaded<T> = { url: string; page?: PeoplePage<T>; error?: string };
+type Loaded<T> = { url: string; found?: T; error?: string };
 
-/** One page of matching people. The page before it stays on screen until the next arrives. */
-export function usePeople<T>(kind: "teachers" | "students", query: PeopleQuery, version: number, onSignedOut: () => void) {
+/** Fetches again whenever something changes. What came before stays on screen until the next arrives. */
+export function useFetched<T>(url: string, version: number, onSignedOut: () => void, delay = 0) {
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
-  const url = `/api/platform/${kind}?${new URLSearchParams({ q: query.search.trim(), org: query.org, status: query.status, page: String(query.page) })}`;
   useEffect(() => {
     let stale = false;
     const timer = window.setTimeout(async () => {
       try {
-        const page = await request<PeoplePage<T>>(url);
-        if (!stale) setLoaded({ url, page });
+        const found = await request<T>(url);
+        if (!stale) setLoaded({ url, found });
       } catch (error) {
         if (stale) return;
         if (error instanceof RequestError && error.status === 401) onSignedOut();
         else setLoaded({ url, error: messageOf(error) });
       }
-    }, TYPING_MS);
+    }, delay);
     return () => { stale = true; window.clearTimeout(timer); };
-  }, [onSignedOut, url, version]);
-  return { page: loaded?.page, error: loaded?.error, loading: loaded?.url !== url };
+  }, [delay, onSignedOut, url, version]);
+  return { found: loaded?.found, error: loaded?.error, loading: loaded?.url !== url };
+}
+
+/** One page of matching people. */
+export function usePeople<T>(kind: PeopleKind, query: PeopleQuery, version: number, onSignedOut: () => void) {
+  const url = `/api/platform/${kind}?${new URLSearchParams({ q: query.search.trim(), org: query.org, status: query.status, page: String(query.page) })}`;
+  const { error, found, loading } = useFetched<PeoplePage<T>>(url, version, onSignedOut, TYPING_MS);
+  return { page: found, error, loading };
 }
 
 export function PeopleToolbar({ accounts, onQuery, query, searchLabel, statuses }: {

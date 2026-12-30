@@ -1,10 +1,9 @@
 "use client";
 
 import { ChartNoAxesColumn, Clock3, FileText, Inbox, LogOut, PenLine } from "lucide-react";
-import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 
-import { Page, Pill } from "@/components/motion";
+import { Page } from "@/components/motion";
 import SignIn from "@/components/SignIn";
 import ExamResult from "@/components/student/ExamResult";
 import ExamRoom, { type FinishReason, type Submission } from "@/components/student/ExamRoom";
@@ -257,14 +256,14 @@ export default function StudentApp() {
     <div className="student">
       <header className="student-bar">
         <Brand href="/student" />
-        <motion.nav aria-label="Student" layoutRoot>
+        <nav aria-label="Student">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button aria-current={shown === id ? "page" : undefined} key={id} onClick={() => { setPreset(undefined); setTab(id); }} type="button">
-              {shown === id && <Pill group="student-nav" />}<Icon aria-hidden="true" size={20} /><span>{label}</span>
+              <Icon aria-hidden="true" size={20} /><span>{label}</span>
               {id === "inbox" && unread > 0 && <span className="count">{unread}<span className="sr-only"> unread</span></span>}
             </button>
           ))}
-        </motion.nav>
+        </nav>
         <div className="student-who">
           <Avatar name={student.name} /><strong>{student.name}</strong>
           <button aria-label="Sign out" className="btn-icon" onClick={() => void signOut()} title="Sign out" type="button"><LogOut size={20} /></button>

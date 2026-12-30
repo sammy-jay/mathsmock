@@ -2,11 +2,12 @@ import type { Filter } from "mongodb";
 
 import type { Collections } from "@/lib/server/collections";
 import { HttpError, notFound } from "@/lib/server/http";
-import type { Organization, Staff } from "@/lib/types";
+import { staffSummary } from "@/lib/server/accounts";
+import type { ClassGroup, Organization, PlatformTeacher, Staff } from "@/lib/types";
 
 /* Finding teachers and students across every account, for the platform's own admin. */
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 30;
 const MAX_SEARCH = 80;
 export const AWAY_DAYS = 30;
 
@@ -37,6 +38,31 @@ export async function organizationNames(c: Collections, people: Searchable[]): P
   const ids = [...new Set(people.map((person) => person.orgId))];
   const found = await c.organizations.find({ id: { $in: ids } }).project<Pick<Organization, "id" | "name">>({ _id: 0, id: 1, name: 1 }).toArray();
   return new Map(found.map((item) => [item.id, item.name]));
+}
+
+/** Adds each person's account, classes and number of exams. */
+export async function describeTeachers(c: Collections, found: Staff[]): Promise<PlatformTeacher[]> {
+  const ids = found.map((person) => person.id);
+  const orgIds = [...new Set(found.map((person) => person.orgId))];
+  const [names, classes, exams] = await Promise.all([
+    organizationNames(c, found),
+    c.classes.find({ orgId: { $in: orgIds }, teacherIds: { $in: ids } }).project<ClassGroup>({ _id: 0, name: 1, teacherIds: 1 }).sort({ name: 1 }).toArray(),
+    c.exams.aggregate<{ _id: string; count: number }>([
+      { $match: { orgId: { $in: orgIds }, createdBy: { $in: ids }, status: "published" } },
+      { $group: { _id: "$createdBy", count: { $sum: 1 } } },
+    ]).toArray(),
+  ]);
+  return found.map((person) => ({
+    ...staffSummary(person),
+    orgId: person.orgId,
+    organization: names.get(person.orgId) ?? "",
+    classes: classes.filter((item) => item.teacherIds.includes(person.id)).map((item) => item.name),
+    exams: exams.find((item) => item._id === person.id)?.count ?? 0,
+  }));
+}
+
+export async function familyIds(c: Collections): Promise<string[]> {
+  return (await c.organizations.find({ kind: "family" }).project<Pick<Organization, "id">>({ _id: 0, id: 1 }).toArray()).map((item) => item.id);
 }
 
 export async function requireOrganization(c: Collections, id: string): Promise<Organization> {

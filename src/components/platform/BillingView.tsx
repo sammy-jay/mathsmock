@@ -4,15 +4,14 @@ import { useState } from "react";
 
 import { invoiceDay, InvoiceStatus, METHOD_LABEL } from "@/components/InvoiceDialog";
 import { Count } from "@/components/motion";
+import { MoneyChart } from "@/components/platform/charts";
 import { type Change } from "@/components/platform/shared";
-import { Dialog, Empty } from "@/components/ui";
+import { Dialog, Empty, ShowMore, useParts } from "@/components/ui";
 import { formatNaira, monthsLabel, planPrice } from "@/lib/billing";
 import { plural } from "@/lib/exam";
 import { messageOf, request } from "@/lib/request";
 import type { Invoice, OrganizationSummary, PlatformData, Plan } from "@/lib/types";
 
-const SHOWN = 50;
-const YEAR_MS = 365 * 86_400_000;
 const FILTERS = { due: "To be paid", paid: "Paid", void: "Cancelled", all: "All invoices" } as const;
 type Open = { name: "new"; orgId?: string } | { name: "invoice"; invoice: Invoice } | null;
 
@@ -20,12 +19,11 @@ export default function BillingView({ data, now, onChange }: { data: PlatformDat
   const [open, setOpen] = useState<Open>(null);
   const [filter, setFilter] = useState<keyof typeof FILTERS>("due");
   const [search, setSearch] = useState("");
-  const [limit, setLimit] = useState(SHOWN);
+  const [limit, more] = useParts(`${filter}|${search}`);
   const { invoices, organizations, plans } = data;
-  const sum = (items: Invoice[]) => items.reduce((total, invoice) => total + invoice.amount, 0);
-  const due = invoices.filter((invoice) => invoice.status === "due");
-  const overdue = due.filter((invoice) => new Date(invoice.dueAt).getTime() < now);
-  const paid = invoices.filter((invoice) => invoice.status === "paid" && invoice.paidAt && now - new Date(invoice.paidAt).getTime() < YEAR_MS);
+  const { due, months, overdue } = data.money;
+  const received = months.reduce((total, month) => total + month.received, 0);
+  const payments = months.reduce((total, month) => total + month.invoices, 0);
   const needle = search.trim().toLowerCase();
   const shown = invoices.filter((invoice) => (filter === "all" || invoice.status === filter) && `${invoice.number} ${invoice.organization}`.toLowerCase().includes(needle));
   return (
@@ -35,15 +33,21 @@ export default function BillingView({ data, now, onChange }: { data: PlatformDat
         {organizations.length > 0 && <button className="btn btn-primary" onClick={() => setOpen({ name: "new" })} type="button"><Plus aria-hidden="true" size={20} /> New invoice</button>}
       </header>
       <div className="stats">
-        <div className="stat"><span>Paid in the last 12 months</span><strong className="num stat-money">{formatNaira(sum(paid))}</strong><small>{plural(paid.length, "invoice")}</small></div>
-        <div className="stat"><span>To be paid</span><strong className="num stat-money">{formatNaira(sum(due))}</strong><small>{plural(due.length, "invoice")}</small></div>
-        <div className="stat"><span>Overdue</span><strong className="num"><Count value={overdue.length} /></strong><small>{overdue.length ? formatNaira(sum(overdue)) : "Nobody is late"}</small></div>
+        <div className="stat"><span>Paid in the last 12 months</span><strong className="num stat-money">{formatNaira(received)}</strong><small>{plural(payments, "payment")}</small></div>
+        <div className="stat"><span>To be paid</span><strong className="num stat-money">{formatNaira(due.amount)}</strong><small>{plural(due.invoices, "invoice")}</small></div>
+        <div className="stat"><span>Overdue</span><strong className="num"><Count value={overdue.invoices} /></strong><small>{overdue.invoices ? formatNaira(overdue.amount) : "Nobody is late"}</small></div>
       </div>
       <div className="stack">
+        {received > 0 && (
+          <section className="panel">
+            <div className="panel-head"><h2>Money received each month</h2></div>
+            <MoneyChart months={months} />
+          </section>
+        )}
         <section className="panel panel-flush">
           <div className="toolbar">
             <input aria-label="Search invoices" className="input" onChange={(event) => setSearch(event.target.value)} placeholder="Search by account or invoice number" type="search" value={search} />
-            <select aria-label="Status" className="input input-fit" onChange={(event) => { setFilter(event.target.value as typeof filter); setLimit(SHOWN); }} value={filter}>{Object.entries(FILTERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+            <select aria-label="Status" className="input input-fit" onChange={(event) => setFilter(event.target.value as typeof filter)} value={filter}>{Object.entries(FILTERS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
           </div>
           {shown.length ? (
             <div className="table-wrap">
@@ -52,16 +56,16 @@ export default function BillingView({ data, now, onChange }: { data: PlatformDat
                 <tbody>{shown.slice(0, limit).map((invoice) => (
                   <tr key={invoice.id}>
                     <td><strong className="num">{invoice.number}</strong><small className="cell-note">{invoice.description}</small></td>
-                    <td data-label="Account">{invoice.organization}</td>
-                    <td className="num" data-label="Amount">{formatNaira(invoice.amount)}</td>
-                    <td data-label="Status"><InvoiceStatus invoice={invoice} now={now} /></td>
+                    <td>{invoice.organization}</td>
+                    <td className="num"><strong>{formatNaira(invoice.amount)}</strong></td>
+                    <td><InvoiceStatus invoice={invoice} now={now} /></td>
                     <td><button aria-label={`Open ${invoice.number}`} className="btn btn-small btn-outline" onClick={() => setOpen({ name: "invoice", invoice })} type="button">Open</button></td>
                   </tr>
                 ))}</tbody>
               </table>
             </div>
           ) : <Empty title={!invoices.length ? "No invoices yet" : filter === "due" && !needle ? "Nothing left to be paid" : "No invoices here"}>{invoices.length ? filter === "due" && !needle ? "Choose “All invoices” to see the earlier ones." : "Nothing matches this search and status." : "They appear when an owner chooses a plan, or when you make one."}</Empty>}
-          {shown.length > limit && <div className="more"><button className="btn btn-outline" onClick={() => setLimit(limit + SHOWN)} type="button">Show more ({shown.length - limit} left)</button></div>}
+          <ShowMore limit={limit} onMore={more} total={shown.length} />
         </section>
         <PlansForm key={plans.map((plan) => plan.id).join()} onChange={onChange} plans={plans} />
       </div>
@@ -117,7 +121,7 @@ function PlansForm({ onChange, plans }: { onChange: Change; plans: Plan[] }) {
 
 const CUSTOM = "custom";
 
-function NewInvoice({ accounts, email, onChange, onClose, plans }: { accounts: OrganizationSummary[]; email: boolean; onChange: Change; onClose: () => void; plans: Plan[] }) {
+export function NewInvoice({ accounts, email, onChange, onClose, plans }: { accounts: OrganizationSummary[]; email: boolean; onChange: Change; onClose: () => void; plans: Plan[] }) {
   const [orgId, setOrgId] = useState(accounts[0].id);
   const account = accounts.find((item) => item.id === orgId) ?? accounts[0];
   const [planId, setPlanId] = useState(plans[0]?.id ?? CUSTOM);
@@ -142,12 +146,12 @@ function NewInvoice({ accounts, email, onChange, onClose, plans }: { accounts: O
     }
   };
   return (
-    <Dialog description={email ? "It goes on their Billing page, and to the owners by email." : "It goes on their Billing page, where owners can see how to pay."} onClose={onClose} title="New invoice">
+    <Dialog description={email ? "It goes on their Billing page, and to the owners by email." : "It goes on their Billing page, where owners can see how to pay."} onClose={onClose} title={accounts.length > 1 ? "New invoice" : `New invoice for ${account.name}`}>
       <form className="form" onSubmit={(event) => void submit(event)}>
-        <div className="field"><label htmlFor="i-org">Account</label><select className="input" id="i-org" onChange={(event) => {
+        {accounts.length > 1 && <div className="field"><label htmlFor="i-org">Account</label><select className="input" id="i-org" onChange={(event) => {
           setOrgId(event.target.value);
           setStudents(String(Math.max(accounts.find((item) => item.id === event.target.value)?.students ?? 1, 1)));
-        }} value={orgId}>{accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+        }} value={orgId}>{accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>}
         <div className="field"><label htmlFor="i-plan">For</label><select className="input" id="i-plan" onChange={(event) => setPlanId(event.target.value)} value={planId}>{plans.map((item) => <option key={item.id} value={item.id}>{item.name}, {formatNaira(item.pricePerStudent)} a student for {monthsLabel(item.months)}</option>)}<option value={CUSTOM}>Another amount</option></select></div>
         {plan ? (
           <div className="field"><label htmlFor="i-students">Student places</label><input className="input input-short" id="i-students" max={20000} min={plan.minimumStudents} onChange={(event) => setStudents(event.target.value)} required type="number" value={students} /><small>{plural(account.students, "student")} enrolled now. Total {formatNaira(planPrice(plan, Number(students) || 0))}.</small></div>
@@ -168,7 +172,7 @@ function NewInvoice({ accounts, email, onChange, onClose, plans }: { accounts: O
   );
 }
 
-function ManageInvoice({ invoice, onChange, onClose }: { invoice: Invoice; onChange: Change; onClose: () => void }) {
+export function ManageInvoice({ invoice, onChange, onClose }: { invoice: Invoice; onChange: Change; onClose: () => void }) {
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

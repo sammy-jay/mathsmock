@@ -60,7 +60,7 @@ export default function ExamsView({ bank, data, now, onOpen, onSave, onScreen, s
               const stage = stageOf(exam, now);
               const expected = data.students.filter((student) => student.status === "active" && student.classIds.some((id) => exam.classIds.includes(id))).length;
               return (
-                <li key={exam.id}><button className="row" onClick={() => onScreen({ name: "detail", id: exam.id })} type="button">
+                <li key={exam.id}><button className="row row-exam" onClick={() => onScreen({ name: "detail", id: exam.id })} type="button">
                   <span className="row-main">
                     <strong>{exam.title}</strong>
                     <small>{exam.subject} · {classNames(data, exam.classIds) || "No class yet"} · {plural(exam.questionIds.length, "question")}, {plural(exam.durationMinutes, "minute")}{data.me.role === "owner" && exam.createdBy !== data.me.id && ` · set by ${creator.get(exam.createdBy) ?? "a former teacher"}`}</small>
@@ -156,11 +156,11 @@ function ExamDetail({ data, exam, now, onOpen, onSave, onScreen }: {
                       return (
                         <tr key={student.id}>
                           <td><Person name={student.name} /></td>
-                          <td data-label="Score">{done ? <ScoreTag percent={percentOf(attempt)} /> : attempt
+                          <td>{done ? <ScoreTag percent={percentOf(attempt)} /> : attempt
                             ? sitting ? <span className="tag tag-strong">Sitting now</span> : <span className="tag tag-weak">Didn’t submit</span>
                             : <span className="hint">{stage === "Closed" ? "Didn’t sit it" : "Not started"}</span>}</td>
-                          <td data-label="Notes">{attempt ? <AttemptTags attempt={attempt} /> : null}</td>
-                          <td data-label="Submitted">{done ? formatDate(attempt.submittedAt ?? attempt.createdAt) : ""}</td>
+                          <td className="cell-notes">{attempt ? <AttemptTags attempt={attempt} /> : null}</td>
+                          <td className="cell-quiet">{done ? formatDate(attempt.submittedAt ?? attempt.createdAt) : ""}</td>
                           <td>{done
                             ? <button aria-label={`${pending ? "Mark" : "Review"} ${student.name}`} className={`btn btn-small ${pending ? "btn-primary" : "btn-outline"}`} onClick={() => onOpen(attempt.id)} type="button">{pending ? "Mark" : "Review"}</button>
                             : attempt && !sitting && <CollectButton attemptId={attempt.id} name={student.name} onSave={onSave} />}</td>

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { Pill } from "@/components/motion";
 import { buildPool, drawSize, plural, type QuestionMix } from "@/lib/exam";
 import { inScope, SCOPES, type Scope } from "@/lib/levels";
 import { subjectsIn, topicsIn, typeOf, subjectOf } from "@/lib/subjects";
@@ -152,7 +151,7 @@ export default function PracticeView({
               <legend>How many</legend>
               <div className="segments">
                 {[...presets, largest].map((preset) => (
-                  <button aria-pressed={count === drawSize(pool, preset)} className="num" key={preset} onClick={() => setWantedCount(preset === largest ? MAX_QUESTIONS : preset)} type="button">{count === drawSize(pool, preset) && <Pill group="practice-count" />}{preset}</button>
+                  <button aria-pressed={count === drawSize(pool, preset)} className="num" key={preset} onClick={() => setWantedCount(preset === largest ? MAX_QUESTIONS : preset)} type="button">{preset}</button>
                 ))}
               </div>
               <p className="hint">Exams lean on average and challenging questions. Simple ones make up a tenth at most.</p>

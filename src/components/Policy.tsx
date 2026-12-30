@@ -11,12 +11,14 @@ export type PolicySection = { id: string; title: string; body: ReactNode };
 
 /** A long legal page: a contents list beside plain sections. */
 export default function Policy({ intro, sections, title, updated }: { intro: ReactNode; sections: PolicySection[]; title: string; updated: string }) {
+  const contents = <ol>{sections.map((section) => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}</ol>;
   return (
     <div className="policy">
       <header className="policy-bar"><Brand /><nav aria-label="Policies"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav></header>
       <main>
         <header><h1>{title}</h1><p className="hint">Last changed on {updated}</p>{intro}</header>
-        <nav aria-label="On this page"><ol>{sections.map((section) => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}</ol></nav>
+        <nav aria-label="On this page">{contents}</nav>
+        <details className="policy-contents"><summary>On this page</summary>{contents}</details>
         <div className="policy-body">
           {sections.map((section) => <section id={section.id} key={section.id}><h2>{section.title}</h2>{section.body}</section>)}
         </div>

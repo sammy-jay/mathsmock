@@ -2,7 +2,7 @@ import { Download } from "lucide-react";
 
 import AttemptTags from "@/components/staff/AttemptTags";
 import { ATTEMPT_LIMIT, downloadCsv, RESULT_HEADINGS, resultCells, titleOf } from "@/components/staff/shared";
-import { Empty, Person, ScoreTag } from "@/components/ui";
+import { Empty, Person, ScoreTag, ShowMore, useParts } from "@/components/ui";
 import { formatDate, percentOf } from "@/lib/exam";
 import type { DashboardData } from "@/lib/types";
 
@@ -29,6 +29,7 @@ export default function ResultsView({ data, filters, onFilters, onOpen }: {
     if (filters.status === "With warnings") return attempt.warnings > 0;
     return true;
   });
+  const [limit, more] = useParts(Object.values(filters).join("|"));
   const filtered = Object.values(filters).some((value) => value !== ANY);
   const set = (change: Partial<ResultFilters>) => onFilters({ ...filters, ...change });
 
@@ -58,15 +59,15 @@ export default function ResultsView({ data, filters, onFilters, onOpen }: {
             <table className="table">
               <thead><tr><th>Student</th><th>Exam</th><th>Score</th><th>Notes</th><th>Finished</th><th><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
-                {shown.map((attempt) => {
+                {shown.slice(0, limit).map((attempt) => {
                   const pending = attempt.markingStatus === "pending";
                   return (
                     <tr key={attempt.id}>
                       <td><Person name={attempt.studentName} /></td>
-                      <td data-label="Exam">{titleOf(attempt)}<br /><span className="hint">{attempt.subject}</span></td>
-                      <td data-label="Score"><ScoreTag percent={percentOf(attempt)} /></td>
-                      <td data-label="Notes"><AttemptTags attempt={attempt} /></td>
-                      <td data-label="Finished">{formatDate(attempt.submittedAt ?? attempt.createdAt)}</td>
+                      <td>{titleOf(attempt)}<br /><span className="hint">{attempt.subject}</span></td>
+                      <td><ScoreTag percent={percentOf(attempt)} /></td>
+                      <td className="cell-notes"><AttemptTags attempt={attempt} /></td>
+                      <td className="cell-quiet">{formatDate(attempt.submittedAt ?? attempt.createdAt)}</td>
                       <td><button aria-label={`${pending ? "Mark" : "Review"} ${attempt.studentName}, ${titleOf(attempt)}`} className={`btn btn-small ${pending ? "btn-primary" : "btn-outline"}`} onClick={() => onOpen(attempt.id)} type="button">{pending ? "Mark" : "Review"}</button></td>
                     </tr>
                   );
@@ -77,6 +78,7 @@ export default function ResultsView({ data, filters, onFilters, onOpen }: {
         ) : filtered
           ? <Empty action={<button className="btn btn-outline" onClick={() => onFilters(NO_FILTERS)} type="button">Clear filters</button>} title="No results match">Nothing fits all of these filters.</Empty>
           : <Empty title="No results yet">Finished exams appear here.</Empty>}
+        <ShowMore limit={limit} onMore={more} total={shown.length} />
       </section>
     </>
   );

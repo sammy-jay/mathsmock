@@ -121,9 +121,9 @@ export default function BillingView({ now, onSave }: { now: number; onSave: Save
                 <tbody>{invoices.map((invoice) => (
                   <tr key={invoice.id}>
                     <td><strong className="num">{invoice.number}</strong><small className="cell-note">{invoice.description}</small></td>
-                    <td className="num" data-label="Amount">{formatNaira(invoice.amount)}</td>
-                    <td data-label="Made on">{invoiceDay(invoice.createdAt)}</td>
-                    <td data-label="Status"><InvoiceStatus invoice={invoice} now={now} /></td>
+                    <td className="num"><strong>{formatNaira(invoice.amount)}</strong></td>
+                    <td className="cell-quiet">{invoiceDay(invoice.createdAt)}</td>
+                    <td><InvoiceStatus invoice={invoice} now={now} /></td>
                     <td><button aria-label={`Open ${invoice.number}`} className={`btn btn-small ${invoice.status === "due" ? "btn-primary" : "btn-outline"}`} onClick={() => setOpenId(invoice.id)} type="button">{invoice.status === "due" ? "Pay" : "Open"}</button></td>
                   </tr>
                 ))}</tbody>

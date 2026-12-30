@@ -2,10 +2,10 @@ import type { Filter } from "mongodb";
 
 import { inviteStaff, staffSummary } from "@/lib/server/accounts";
 import { email, oneOf, readBody, route, text } from "@/lib/server/http";
-import { AWAY_DAYS, organizationNames, readQuery, requireOrganization, searchFilter } from "@/lib/server/people";
+import { AWAY_DAYS, describeTeachers, familyIds, readQuery, requireOrganization, searchFilter } from "@/lib/server/people";
 import { sendInvite } from "@/lib/server/invites";
 import { requirePlatformOwner } from "@/lib/server/session";
-import type { ClassGroup, PeoplePage, PlatformTeacher, Staff } from "@/lib/types";
+import type { PeoplePage, PlatformTeacher, Staff } from "@/lib/types";
 
 const inStatus = (status: string): Filter<Staff> => {
   if (status === "invited" || status === "removed") return { status };
@@ -13,36 +13,16 @@ const inStatus = (status: string): Filter<Staff> => {
   return { status: { $ne: "removed" } };
 };
 
+/** Everyone who teaches. Parents who run a family account have a list of their own. */
 export const GET = route(async (request) => {
   const c = await requirePlatformOwner();
   const query = readQuery(request);
-  const filter = { ...searchFilter<Staff>(["name", "email"], query), ...inStatus(query.status) };
+  const filter: Filter<Staff> = { ...searchFilter<Staff>(["name", "email"], query), ...inStatus(query.status), $nor: [{ role: "owner", orgId: { $in: await familyIds(c) } }] };
   const [found, total] = await Promise.all([
     c.staff.find(filter).project<Staff>({ _id: 0, passwordHash: 0 }).collation({ locale: "en" }).sort({ name: 1, id: 1 }).skip(query.skip).limit(query.pageSize).toArray(),
     c.staff.countDocuments(filter),
   ]);
-  const ids = found.map((person) => person.id);
-  const orgIds = [...new Set(found.map((person) => person.orgId))];
-  const [names, classes, exams] = await Promise.all([
-    organizationNames(c, found),
-    c.classes.find({ orgId: { $in: orgIds }, teacherIds: { $in: ids } }).project<ClassGroup>({ _id: 0, name: 1, teacherIds: 1 }).sort({ name: 1 }).toArray(),
-    c.exams.aggregate<{ _id: string; count: number }>([
-      { $match: { orgId: { $in: orgIds }, createdBy: { $in: ids }, status: "published" } },
-      { $group: { _id: "$createdBy", count: { $sum: 1 } } },
-    ]).toArray(),
-  ]);
-  const page: PeoplePage<PlatformTeacher> = {
-    people: found.map((person) => ({
-      ...staffSummary(person),
-      orgId: person.orgId,
-      organization: names.get(person.orgId) ?? "",
-      classes: classes.filter((item) => item.teacherIds.includes(person.id)).map((item) => item.name),
-      exams: exams.find((item) => item._id === person.id)?.count ?? 0,
-    })),
-    total,
-    pageSize: query.pageSize,
-  };
-  return Response.json(page);
+  return Response.json({ people: await describeTeachers(c, found), total, pageSize: query.pageSize } satisfies PeoplePage<PlatformTeacher>);
 });
 
 export const POST = route(async (request) => {

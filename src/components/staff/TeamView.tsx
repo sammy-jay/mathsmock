@@ -33,12 +33,12 @@ export default function TeamView({ data, onSave }: { data: DashboardData; onSave
                 return (
                   <tr key={person.id}>
                     <td><Person detail={person.email} name={person.id === data.me.id ? `${person.name} (you)` : person.name} /></td>
-                    <td data-label="Access">{person.role === "owner" ? "Owner" : "Teacher"}</td>
+                    <td>{person.role === "owner" ? "Owner" : "Teacher"}</td>
                     <td data-label="Classes">{classes.length ? classes.map((item) => item.name).join(", ") : <span className="hint">None yet</span>}</td>
                     <td data-label="Students" className="num">{data.students.filter((student) => student.status === "active" && classes.some((item) => student.classIds.includes(item.id))).length}</td>
-                    <td data-label="Exams set" className="num">{data.exams.filter((exam) => exam.createdBy === person.id && exam.status === "published").length}</td>
-                    <td data-label="To mark">{toMark(person.id) ? <span className="tag tag-building num">{toMark(person.id)}</span> : <span className="hint">None</span>}</td>
-                    <td data-label="Status">{person.status === "invited"
+                    <td data-label="Exams set" className="num cell-extra">{data.exams.filter((exam) => exam.createdBy === person.id && exam.status === "published").length}</td>
+                    <td className="cell-notes" data-label="To mark">{toMark(person.id) ? <span className="tag tag-building num">{toMark(person.id)}</span> : <span className="hint">None</span>}</td>
+                    <td>{person.status === "invited"
                       ? <span className="tag tag-building">Hasn’t signed in yet</span>
                       : <span className="hint">{person.lastSeenAt ? `Signed in ${formatDate(person.lastSeenAt)}` : "Active"}</span>}</td>
                     <td><button aria-label={`Manage ${person.name}`} className="btn btn-small btn-outline" onClick={() => setOpen({ name: "edit", id: person.id })} type="button">Manage</button></td>

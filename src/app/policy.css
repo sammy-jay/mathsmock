@@ -9,9 +9,10 @@
 .policy main > header .hint { margin: 12px 0 20px; }
 .policy main > header > p:last-child { font-size: 20px; line-height: 1.55; }
 .policy main > nav { position: sticky; top: 24px; align-self: start; grid-column: 1; }
-.policy main > nav ol { margin: 0; padding: 0; list-style: none; }
-.policy main > nav a { display: block; padding: 7px 0; color: var(--ink-2); font-size: 16px; }
-.policy main > nav a:hover { color: var(--blue); }
+.policy-contents { display: none; }
+.policy main > :is(nav, details) ol { margin: 0; padding: 0; list-style: none; }
+.policy main > :is(nav, details) a { display: block; padding: 7px 0; color: var(--ink-2); font-size: 16px; }
+.policy main > :is(nav, details) a:hover { color: var(--blue); }
 .policy-body { display: grid; grid-column: 2; gap: 48px; }
 .policy-body section { scroll-margin-top: 24px; }
 .policy-body h2 { margin-bottom: 14px; font-size: 27px; letter-spacing: -.02em; }
@@ -23,8 +24,11 @@
 .policy-body address { display: grid; justify-items: start; gap: 6px; font-size: 17.5px; font-style: normal; }
 @media (max-width: 900px) {
   .policy main { grid-template-columns: minmax(0, 1fr); }
-  .policy main > header, .policy main > nav, .policy-body { grid-column: 1; }
-  .policy main > nav { position: static; padding: 8px 20px; border-radius: 18px; background: var(--page); }
-  .policy main > nav a { padding: 10px 0; }
+  .policy main > header, .policy-body { grid-column: 1; }
+  .policy main > nav { display: none; }
+  .policy-contents { display: block; border-radius: 18px; background: var(--page); }
+  .policy-contents summary { padding: 14px 20px; font-weight: 600; cursor: pointer; }
+  .policy main > .policy-contents ol { padding: 0 20px 12px; }
+  .policy main > .policy-contents a { padding: 10px 0; }
 }
-@media print { .policy-bar nav, .policy main > nav { display: none; } }
+@media print { .policy-bar nav, .policy main > nav, .policy-contents { display: none; } }

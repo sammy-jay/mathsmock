@@ -2,11 +2,57 @@ import { randomUUID } from "node:crypto";
 
 import type { Collections } from "@/lib/server/collections";
 import { badRequest, email, integer, text } from "@/lib/server/http";
-import type { BankAccount, Business, Plan, PlatformSettings } from "@/lib/types";
+import type { BankAccount, Business, Money, Plan, PlatformSettings } from "@/lib/types";
 
 const NO_BUSINESS: Business = { name: "", email: "", phone: "", address: "" };
 const NO_BANK: BankAccount = { bank: "", accountName: "", accountNumber: "" };
 const MAX_PLANS = 12;
+const WEEKS = 8;
+const WEEK_MS = 7 * 86_400_000;
+const MONTHS = 12;
+const TIME_ZONE = "Africa/Lagos";
+
+/** Practice and set exams that were handed in and still count. */
+export const FINISHED = { status: "completed", orgId: { $exists: true }, voided: { $ne: true } };
+
+export const weekStarts = (now: number): string[] => Array.from({ length: WEEKS }, (_, index) => new Date(now - (WEEKS - index) * WEEK_MS).toISOString());
+
+/** Exams finished by each account in each week. The first week is number 1. */
+export function finishedByWeek(c: Collections, starts: string[], orgId?: string) {
+  return c.attempts.aggregate<{ _id: { orgId: string; week: number }; count: number }>([
+    { $match: { ...FINISHED, ...(orgId ? { orgId } : {}), createdAt: { $gte: starts[0] } } },
+    // The number of week starts already passed says which week an exam belongs to.
+    { $group: { _id: { orgId: "$orgId", week: { $size: { $filter: { input: starts, cond: { $gte: ["$createdAt", "$$this"] } } } } }, count: { $sum: 1 } } },
+  ]).toArray();
+}
+
+/** What has come in and what is still owed, across every invoice. */
+export async function moneyTotals(c: Collections, now: number): Promise<Money> {
+  const [year, month] = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit" }).format(now).split("-").map(Number);
+  // Lagos is an hour ahead of UTC all year.
+  const months = Array.from({ length: MONTHS }, (_, index) => new Date(Date.UTC(year, month - MONTHS + index, 1) - 3_600_000).toISOString());
+  const total = { amount: { $sum: "$amount" }, invoices: { $sum: 1 } };
+  const [paid, owed] = await Promise.all([
+    c.invoices.aggregate<{ _id: string; amount: number; invoices: number }>([
+      { $match: { status: "paid", paidAt: { $gte: months[0] } } },
+      { $group: { _id: { $dateToString: { date: { $toDate: "$paidAt" }, format: "%Y-%m", timezone: TIME_ZONE } }, ...total } },
+    ]).toArray(),
+    c.invoices.aggregate<{ _id: boolean; amount: number; invoices: number }>([
+      { $match: { status: "due" } },
+      { $group: { _id: { $lt: ["$dueAt", new Date(now).toISOString()] }, ...total } },
+    ]).toArray(),
+  ]);
+  const late = owed.find((row) => row._id);
+  return {
+    months: months.map((from) => {
+      const key = new Date(new Date(from).getTime() + 3_600_000).toISOString().slice(0, 7);
+      const row = paid.find((item) => item._id === key);
+      return { from, received: row?.amount ?? 0, invoices: row?.invoices ?? 0 };
+    }),
+    due: { amount: owed.reduce((sum, row) => sum + row.amount, 0), invoices: owed.reduce((sum, row) => sum + row.invoices, 0) },
+    overdue: { amount: late?.amount ?? 0, invoices: late?.invoices ?? 0 },
+  };
+}
 
 export async function platformSettings(c: Collections): Promise<PlatformSettings> {
   const stored = await c.platform.findOne({ id: "settings" }, { projection: { _id: 0 } });

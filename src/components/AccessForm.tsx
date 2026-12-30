@@ -62,12 +62,12 @@ export default function AccessForm() {
             <div className="field"><label htmlFor="a-students">{COPY[kind].students}</label><input className="input" id="a-students" max={20000} min={1} name="students" required type="number" /></div>
             <div className="field"><label htmlFor="a-name">Your name</label><input autoComplete="name" className="input" id="a-name" maxLength={80} name="name" required /></div>
             <div className="field"><label htmlFor="a-email">Your email</label><input autoComplete="email" className="input" id="a-email" maxLength={200} name="email" required type="email" /></div>
+            <div className="field"><label htmlFor="a-phone">Phone or WhatsApp number (optional)</label><input autoComplete="tel" className="input" id="a-phone" maxLength={40} name="phone" type="tel" /></div>
+            <div className="field"><label htmlFor="a-note">Anything we should know? (optional)</label><textarea className="input" id="a-note" maxLength={1000} name="note" rows={1} /></div>
           </div>
-          <div className="field"><label htmlFor="a-phone">Phone or WhatsApp number (optional)</label><input autoComplete="tel" className="input" id="a-phone" maxLength={40} name="phone" type="tel" /></div>
-          <div className="field"><label htmlFor="a-note">Anything we should know? (optional)</label><textarea className="input" id="a-note" maxLength={1000} name="note" rows={3} /></div>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="btn btn-primary btn-large btn-wide" disabled={sending} type="submit">{sending ? "Sending…" : "Send request"}</button>
-          <p className="hint">We use these details to reply to you and set up your account. Read our <Link className="link" href="/privacy">privacy policy</Link>.</p>
+          <p className="hint">We use these details to reply to you and set up your account.</p>
         </form>
       )}
     </Entry>

@@ -5,10 +5,20 @@
 
 .landing-bar { position: sticky; z-index: 10; top: 0; display: flex; align-items: center; gap: 20px; padding: 13px var(--gutter); color: #fff; background: var(--blue); }
 .landing-bar :focus-visible, .hero :focus-visible, .landing-foot :focus-visible { outline-color: #fff; }
-.landing-bar nav { display: flex; gap: 2px; margin: 0 auto; }
-.landing-bar nav a { padding: 10px 14px; border-radius: 12px; color: #dfe4ff; font-size: 15.5px; font-weight: 500; }
-.landing-bar nav a:hover { color: #fff; background: rgb(255 255 255 / 12%); }
+.landing-bar > nav { display: flex; gap: 2px; margin: 0 auto; }
+.landing-bar > nav a { padding: 10px 14px; border-radius: 12px; color: #dfe4ff; font-size: 15.5px; font-weight: 500; }
+.landing-bar > nav a:hover { color: #fff; background: rgb(255 255 255 / 12%); }
 .landing-signin { display: flex; gap: 8px; }
+.landing-menu { display: none; }
+.landing-menu nav { position: fixed; inset: 0 0 auto; display: none; width: 100%; max-width: none; margin: 0; padding: 10px var(--gutter) 26px; border: 0; color: #fff; background: var(--blue-deep); box-shadow: 0 30px 60px rgb(13 21 80 / 45%); }
+.landing-menu nav:popover-open { display: grid; }
+.landing-menu nav::backdrop { background: rgb(13 17 50 / 45%); }
+.landing-menu nav > .btn-icon { justify-self: end; }
+.landing-menu nav a:not(.btn) { padding: 13px 0; border-bottom: 1px solid rgb(255 255 255 / 16%); border-radius: 0; color: #fff; font-size: 19px; font-weight: 600; }
+.landing-menu nav > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
+.landing-menu nav > div .btn-yellow { grid-column: 1 / -1; }
+.landing-menu .btn-icon { width: 46px; height: 46px; }
+.landing-menu .btn-icon:hover { background: rgb(255 255 255 / 14%); }
 
 /* Hero */
 .hero { padding: clamp(34px, 5vw, 76px) var(--gutter) clamp(230px, 24vw, 330px); color: #fff; background: var(--blue); }
@@ -149,6 +159,7 @@
 .subject-tables thead th { border-top: 0; color: var(--ink-3); font-size: 15px; }
 .subject-tables .num { width: 62px; text-align: right; }
 .subject-tables td { color: var(--ink-2); }
+.subject-more { display: none; }
 .subjects-own { max-width: 68ch; }
 .subjects-own strong { color: var(--ink); }
 
@@ -176,8 +187,9 @@
 .landing-foot nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 @media (max-width: 1080px) {
-  .landing-bar nav { display: none; }
+  .landing-bar > nav { display: none; }
   .landing-signin { margin-left: auto; }
+  .landing-menu { display: block; margin-left: -8px; }
   .demo, .proctoring-copy, .faq, .audience-grid { grid-template-columns: minmax(0, 1fr); }
   .demo-student { min-height: 0; }
   .audience article { min-height: 0; gap: 0; }
@@ -197,8 +209,12 @@
   .subjects-lead, .subject-tables { grid-template-columns: minmax(0, 1fr); }
   .subject-tables .num { width: 52px; }
   .landing-bar { gap: 10px; padding-block: 10px; }
-  .landing-bar .brand { font-size: 0; }
   .landing-signin .btn { min-height: 44px; padding: 8px 12px; font-size: 14.5px; }
+  .landing-bar .brand { gap: 8px; font-size: 19px; }
+  .bento .segments { display: flex; flex-wrap: nowrap; }
+  .bento .segments > * { min-width: 0; flex: 1; padding-inline: 0; }
+  .landing-signin .btn + .btn, .subject-later { display: none; }
+  .subject-more { display: flex; width: 100%; margin-top: 14px; }
   .hero-actions, .hero-actions .btn, .closing .btn { width: 100%; }
   .demo { border-radius: 24px; }
   .demo-bar { grid-template-columns: 1fr auto; }
@@ -213,4 +229,7 @@
   .how li { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px; }
   .how .bubble { grid-row: span 2; }
   .how strong { margin: 0; }
+}
+@media (max-width: 380px) {
+  .landing-bar .brand { font-size: 0; }
 }

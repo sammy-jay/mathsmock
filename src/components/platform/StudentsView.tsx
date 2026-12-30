@@ -55,8 +55,8 @@ export default function StudentsView({ accounts, email, onChange, onQuery, onSig
             <tr key={student.id}>
               <td><Person detail={<span className="num">{student.loginId}</span>} name={student.name} /></td>
               <td data-label="Account">{student.organization}</td>
-              <td data-label="Classes">{student.classes.length ? student.classes.join(", ") : <span className="hint">None</span>}</td>
-              <td className="num" data-label="Exams finished">{student.finished}</td>
+              <td className="cell-extra" data-label="Classes">{student.classes.length ? student.classes.join(", ") : <span className="hint">None</span>}</td>
+              <td className="num cell-extra" data-label="Exams finished">{student.finished}</td>
               <td data-label="Last signed in">{student.status === "removed"
                 ? <span className="tag tag-weak">Removed</span>
                 : student.lastSeenAt ? formatDay(student.lastSeenAt) : student.hasPin ? <span className="hint">Never</span> : <span className="tag tag-building">Needs a PIN</span>}</td>
@@ -173,6 +173,15 @@ function ManageStudent({ onChange, onClose, onIssued, student }: { onChange: Cha
                 onIssued({ credentials, organization: student.organization });
               })} type="button">{confirming === "pin" ? "Yes, replace the PIN" : "Make a new PIN"}</button>
             </section>
+            <form className="form-section" onSubmit={(event) => {
+              event.preventDefault();
+              const guardianEmail = String(new FormData(event.currentTarget).get("guardianEmail")).trim();
+              void run(async () => { await onChange(() => request(url, "PATCH", { guardianEmail }), guardianEmail ? `${student.name}’s parent is ${guardianEmail}.` : `${student.name} has no parent’s email now.`); onClose(); });
+            }}>
+              <h3>Parent’s email</h3>
+              <p>Sign-in details can be sent here. It also puts them on the Parents page.</p>
+              <div className="inline-form"><div className="field"><label className="sr-only" htmlFor="ps-parent">Parent’s email</label><input className="input" defaultValue={student.guardianEmail} id="ps-parent" maxLength={200} name="guardianEmail" placeholder="None yet" type="email" /></div><button className="btn btn-outline" disabled={busy} type="submit">Save</button></div>
+            </form>
             <section className="form-section">
               <h3>Remove from {student.organization}</h3>
               <p>{student.name} is signed out, can’t sign in, and frees a place. Their results stay with the account, and you can let them back in later.</p>

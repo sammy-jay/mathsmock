@@ -25,6 +25,9 @@ export type Organization = {
   paidUntil?: string;
   /** Invoices already counted in paidUntil, so that none counts twice. */
   settledInvoiceIds?: string[];
+  /** For reaching the owner. Only the platform's admin sees this and the notes. */
+  phone?: string;
+  notes?: string;
 };
 
 export type StaffRole = "owner" | "teacher";
@@ -391,7 +394,15 @@ export type Sitting = {
   rules: ExamRules;
 };
 
-export type OrganizationSummary = Pick<Organization, "id" | "name" | "kind" | "code" | "status" | "studentLimit" | "createdAt" | "paidUntil"> & {
+/** Exams finished in the week that starts then. */
+export type Week = { from: string; finished: number };
+export type Money = {
+  /** What came in during each of the last twelve months, oldest first. */
+  months: { from: string; received: number; invoices: number }[];
+  due: { amount: number; invoices: number };
+  overdue: { amount: number; invoices: number };
+};
+export type OrganizationSummary = Pick<Organization, "id" | "name" | "kind" | "code" | "status" | "studentLimit" | "createdAt" | "paidUntil" | "phone"> & {
   students: number;
   teachers: number;
   exams: number;
@@ -407,9 +418,13 @@ export type PlatformData = {
   organizations: OrganizationSummary[];
   sittingNow: number;
   /** Exams finished across every account, oldest week first. */
-  weeks: { from: string; finished: number }[];
+  weeks: Week[];
+  /** Teachers leaves out parents who run a family account. They count as parents. */
+  people: { teachers: number; parents: number };
   requests: AccessRequest[];
+  /** The latest ones. The totals below count every invoice. */
   invoices: Invoice[];
+  money: Money;
   plans: Plan[];
   email: boolean;
   /** Records from before organizations existed, which nobody can see until they are moved into one. */
@@ -417,6 +432,24 @@ export type PlatformData = {
 };
 type InAccount = { orgId: string; organization: string; classes: string[] };
 export type PlatformTeacher = StaffSummary & InAccount & { exams: number };
+/** A parent who runs a family account, whose email is on a student's record, or both. */
+export type PlatformParent = {
+  email: string;
+  /** Known only for parents with a family account. */
+  name?: string;
+  account?: { staffId: string; orgId: string; organization: string; status: Staff["status"]; lastSeenAt?: string };
+  children: { id: string; name: string; loginId: string; orgId: string; organization: string }[];
+};
+/** What the admin sees on one account's own page, besides its summary. */
+export type AccountDetail = Pick<Organization, "notes"> & {
+  weeks: Week[];
+  teachers: PlatformTeacher[];
+  classes: (Pick<ClassGroup, "id" | "name"> & { teachers: string[]; students: number })[];
+  invoices: Invoice[];
+  /** Students who can sign in but never have, and who have no PIN yet. */
+  neverSignedIn: number;
+  withoutPin: number;
+};
 /** Who a student is and whether they can sign in. Their scores and answers stay with the account. */
 export type PlatformStudent = Omit<StudentSummary, "classIds"> & InAccount & { finished: number };
 export type PeoplePage<T> = { people: T[]; total: number; pageSize: number };

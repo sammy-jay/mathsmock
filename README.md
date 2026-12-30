@@ -19,7 +19,7 @@ Keep `.env` and `.env.local` private. Only `.env.example` belongs in source cont
 
 | Person | Page | What they can do |
 | --- | --- | --- |
-| Platform operator (you) | `/platform` | Create, pause and set student limits for customer accounts, answer access requests, and manage every teacher and student |
+| Platform operator (you) | `/platform` | Create, pause and set student limits for customer accounts, answer access requests, keep track of payments, and manage every teacher, parent and student |
 | Owner (school, centre or parent) | `/staff` | Add teachers, classes and students, set exams, and see everything in their account |
 | Teacher | `/staff` | Set and mark exams for the classes they teach, and see only those classes |
 | Student | `/student` | Sit the exams set for their classes, practise, and see their results |
@@ -28,20 +28,32 @@ Keep `.env` and `.env.local` private. Only `.env.example` belongs in source cont
 
 ## Adding a customer
 
-1. They fill in `/start`, or you choose **New account** at `/platform`.
+1. They fill in `/start`, or you choose **New account** at `/platform`. Requests wait under **Requests**, where you can set up the account or dismiss them.
 2. You set their student limit and get a sign-in link. It works once and lasts 7 days. With email set up, it is sent for you. You can also copy it or share it on WhatsApp.
 3. The owner opens the link, sets a password, agrees to the terms, and follows the checklist: create a class, add teachers, add students, set an exam.
 4. Students get an ID and a PIN. PINs are shown once, so print the login slips or save the CSV. With email set up, parents whose address was given can be sent them too. A lost PIN is replaced with a new one.
 
 An email address can belong to only one account.
 
-## Managing teachers and students across accounts
+## Managing accounts
 
-`/platform` has a page for every teacher and a page for every student. Search by name, email or student ID, and filter by account or by who has never signed in, needs a PIN, has not been seen for 30 days or was removed. From there you can:
+**Accounts** at `/platform` lists schools, tutorial centres and families, together or one kind at a time. Open one to see how much it is used, its payments, teachers and classes, and to:
+
+- call, WhatsApp or email its owner, once you have added a phone number
+- keep private notes that only you can see
+- make an invoice and record a payment
+- change its type, student limit or end date
+- pause it, turn it back on or delete it
+
+## Managing teachers, parents and students
+
+`/platform` has a page each for teachers, parents and students across every account. Search by name, email or student ID, and filter by account or by things like who has never signed in, needs a PIN or was removed. **Parents** lists the owners of family accounts, and anyone whose email is on a student's record at a school or centre. From these pages you can:
 
 - add teachers and students to any account, within its student limit
 - make a new sign-in link for a teacher, or a new PIN for a student
-- change a teacher's access, or remove and restore anyone
+- change the parent's email on a student's record
+- go from a parent to their children, or set up a family account for them
+- change a teacher's access, or remove and restore teachers and students
 
 An account always keeps at least one owner. These pages show names, sign-in details, classes and how many exams each person has set or finished. They do not show questions, answers or scores, and the landing page tells customers so.
 
@@ -63,7 +75,7 @@ Point an uptime monitor at `/api/health` to hear when the app or its database is
 
 ## Billing
 
-Set your plans under **Billing** at `/platform`, and your bank account under **Settings**. No prices are built in.
+Set your plans under **Billing** at `/platform`, and your bank account under **Settings**. No prices are built in. **Billing** also shows what was paid in each of the last 12 months, what is owed and what is overdue.
 
 - An owner chooses a plan and a number of students on their own **Billing** page, which makes an invoice. You can also make one for any amount.
 - When it is paid, the account's end date and student limit change by themselves. Paystack payments are checked with Paystack before they count. Record bank transfers yourself by opening the invoice.

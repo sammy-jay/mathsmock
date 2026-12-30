@@ -18,6 +18,7 @@ export const POST = route(async (request) => {
   const studentLimit = integer(body.studentLimit, "Student limit", 1, 20000);
   const ownerName = text(body.ownerName, "Owner’s name", 80);
   const ownerEmail = email(body.ownerEmail);
+  const phone = text(body.phone, "Phone number", 40, { optional: true });
   if (await c.staff.findOne({ email: ownerEmail })) {
     throw new HttpError(409, "This email already has a MathsMock account. Use a different one.");
   }
@@ -27,7 +28,7 @@ export const POST = route(async (request) => {
   const now = new Date().toISOString();
   const organization: Organization = {
     id: randomUUID(), name, kind, code, status: "active", studentLimit, nextStudentNumber: 1,
-    hiddenQuestionIds: [], settings: DEFAULT_SETTINGS, createdAt: now,
+    hiddenQuestionIds: [], settings: DEFAULT_SETTINGS, createdAt: now, ...(phone ? { phone } : {}),
   };
   const owner = await createStaff(c, { orgId: organization.id, name: ownerName, email: ownerEmail, role: "owner" });
   await c.organizations.insertOne({ ...organization });

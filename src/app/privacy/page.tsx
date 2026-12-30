@@ -37,6 +37,7 @@ const SECTIONS: PolicySection[] = [
           <li>Name, email address, classes, when they last signed in, and when they agreed to the terms.</li>
           <li>Their password, scrambled in the same way as a PIN.</li>
           <li>The questions, pictures and exams they make.</li>
+          <li>An owner’s phone number, if they gave us one, and our own notes from helping them with their account.</li>
         </ul>
         <h3>People who ask for an account</h3>
         <p>What you write in the request form: your name, email address, phone number, organisation and message.</p>

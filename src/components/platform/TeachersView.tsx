@@ -30,7 +30,7 @@ export default function TeachersView({ accounts, onChange, onLink, onQuery, onSi
   return (
     <>
       <header className="page-head">
-        <div><h1>Teachers</h1><p>Everyone who can sign in to run an account, from every school, centre and family.</p></div>
+        <div><h1>Teachers</h1><p>Everyone who sets and marks exams, at every school and tutorial centre, and tutors who work with families.</p></div>
         {accounts.length > 0 && <button className="btn btn-primary" onClick={() => setAdding(true)} type="button"><Plus aria-hidden="true" size={20} /> Add a teacher</button>}
       </header>
       <section className="panel panel-flush">
@@ -47,8 +47,8 @@ export default function TeachersView({ accounts, onChange, onLink, onQuery, onSi
               <td><Person detail={person.email} name={person.name} /></td>
               <td data-label="Account">{person.organization}</td>
               <td data-label="Access">{person.role === "owner" ? "Owner" : "Teacher"}</td>
-              <td data-label="Classes">{person.classes.length ? person.classes.join(", ") : <span className="hint">None</span>}</td>
-              <td className="num" data-label="Exams set">{person.exams}</td>
+              <td className="cell-extra" data-label="Classes">{person.classes.length ? person.classes.join(", ") : <span className="hint">None</span>}</td>
+              <td className="num cell-extra" data-label="Exams set">{person.exams}</td>
               <td data-label="Last signed in">{person.status === "removed"
                 ? <span className="tag tag-weak">Removed</span>
                 : person.status === "invited" ? <span className="tag tag-building">Not yet</span> : person.lastSeenAt ? formatDay(person.lastSeenAt) : "Active"}</td>
@@ -102,7 +102,7 @@ function AddTeacher({ accounts, onChange, onClose, onLink, orgId }: { accounts: 
   );
 }
 
-function ManageTeacher({ onChange, onClose, onLink, person }: { onChange: Change; onClose: () => void; onLink: (offer: LinkOffer) => void; person: PlatformTeacher }) {
+export function ManageTeacher({ onChange, onClose, onLink, person }: { onChange: Change; onClose: () => void; onLink: (offer: LinkOffer) => void; person: PlatformTeacher }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);

@@ -2,7 +2,6 @@ import { ArrowLeft, Plus, Shuffle } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
-import { Pill } from "@/components/motion";
 import QuestionForm from "@/components/staff/QuestionForm";
 import type { Save } from "@/components/staff/shared";
 import { Empty } from "@/components/ui";
@@ -218,8 +217,8 @@ function QuestionPicker({ data, draft, locked, marks, onChange, onSave, question
         {!locked && (
           <div className="button-row">
             <div aria-label="Which questions to list" className="segments" role="group">
-              <button aria-pressed={show === "all"} onClick={() => setShow("all")} type="button">{show === "all" && <Pill group="bank-list" />}Question bank</button>
-              <button aria-pressed={show === "chosen"} onClick={() => setShow("chosen")} type="button">{show === "chosen" && <Pill group="bank-list" />}Chosen <span className="num">{questionIds.length}</span></button>
+              <button aria-pressed={show === "all"} onClick={() => setShow("all")} type="button">Question bank</button>
+              <button aria-pressed={show === "chosen"} onClick={() => setShow("chosen")} type="button">Chosen <span className="num">{questionIds.length}</span></button>
             </div>
             <button className="btn btn-outline" onClick={() => setWriting(true)} type="button"><Plus aria-hidden="true" size={18} /> Write a question</button>
           </div>
@@ -235,10 +234,10 @@ function QuestionPicker({ data, draft, locked, marks, onChange, onSave, question
             <select aria-label="Source" className="input" onChange={(event) => setSource(event.target.value)} value={source}><option value={ANY}>All sources</option><option value="own">Written by us</option><option value="built-in">Built in</option></select>
           </div>
           <div className="toolbar toolbar-random">
-            <label htmlFor="e-random">Pick</label>
+            <label htmlFor="e-random">Pick at random</label>
             <input className="input input-short" id="e-random" max={MAX_QUESTIONS} min={1} onChange={(event) => setCount(event.target.valueAsNumber || 0)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} type="number" value={count || ""} />
-            <span>at random from {spare.length} listed and not chosen</span>
             <button className="btn btn-small btn-outline" disabled={!spare.length || !count || !room} onClick={() => onChange([...questionIds, ...pick(spare, Math.min(count, room)).map((question) => question.id)])} type="button"><Shuffle aria-hidden="true" size={17} /> Add</button>
+            <span className="hint">from {spare.length.toLocaleString()} listed here and not chosen yet</span>
           </div>
         </>
       )}
